@@ -94,6 +94,8 @@
         poules = resP.data || [];
         equipes = resE.data || [];
         matchs = resM.data || [];
+        // Garde : un ancien tournoi-classement.js peut rester 10 min en cache.
+        if (TournoiClassement.numeroterTS) TournoiClassement.numeroterTS(equipes, currentTournoi.mode_classement === 'fft');
         render();
     }
 
@@ -376,11 +378,14 @@
         if (sourceType === 'autres_2es') return 'Autre 2e';
         return '?';
     }
+    function avecTS(eq) {
+        return (eq.ts ? 'TS' + eq.ts + ' · ' : '') + eq.nom;
+    }
     function equipeNomFromMatch(m, side) {
         var id = side === 'a' ? m.equipe_a_id : m.equipe_b_id;
         if (id) {
             var eq = findEq(id);
-            return eq ? eq.nom : '?';
+            return eq ? avecTS(eq) : '?';
         }
         var sOrdre = side === 'a' ? m.equipe_a_source_ordre : m.equipe_b_source_ordre;
         var sType = side === 'a' ? m.equipe_a_source_type : m.equipe_b_source_type;
@@ -656,7 +661,7 @@
                 classementFinal.forEach(function (p) {
                     var row = el('tr', { class: p.equipe_id ? 'place-row' : 'place-row place-row--pending' });
                     row.appendChild(el('td', { class: 'place-rank' }, (medals[p.place] || '') + ' ' + p.place + (p.place === 1 ? 'er' : 'e')));
-                    row.appendChild(el('td', { class: 'place-equipe' }, p.nom || '— en attente —'));
+                    row.appendChild(el('td', { class: 'place-equipe' }, p.equipe_id && findEq(p.equipe_id) ? avecTS(findEq(p.equipe_id)) : (p.nom || '— en attente —')));
                     table.appendChild(row);
                 });
                 cfSection.appendChild(table);
@@ -789,7 +794,7 @@
             var eq = findEq(s.id);
             var row = el('tr');
             row.appendChild(el('td', { class: 'poule-pos' }, s.mj > 0 ? '#' + s.pos : '·'));
-            var nomTd = el('td', { class: 'poule-eq' }, eq ? eq.nom : s.nom);
+            var nomTd = el('td', { class: 'poule-eq' }, eq ? avecTS(eq) : s.nom);
             if (eq && eq.qualifie) nomTd.appendChild(document.createTextNode(' ✓'));
             row.appendChild(nomTd);
             row.appendChild(el('td', { class: 'poule-stat' }, String(s.mj)));

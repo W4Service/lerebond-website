@@ -2654,6 +2654,7 @@ select.tournoi-input option {
 }
 
 .bracket-equipe {
+    color: #1a1a1a;
     display: flex;
     align-items: center;
     gap: 0.4rem;

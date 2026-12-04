@@ -173,11 +173,17 @@
             if (j1 && j1.prenom) prenoms.push(j1.prenom);
             if (j2 && j2.prenom) prenoms.push(j2.prenom);
             var wrap = el('span', { class: 'equipe-nom-2l' });
-            wrap.appendChild(el('span', { class: 'equipe-nom-2l__noms' }, n1 + ' / ' + n2));
+            var noms = el('span', { class: 'equipe-nom-2l__noms' }, n1 + ' / ' + n2);
+            var badge = badgeTS(tetesDeSerie(), eq.id);
+            if (badge) noms.appendChild(badge);
+            wrap.appendChild(noms);
             if (prenoms.length) wrap.appendChild(el('span', { class: 'equipe-nom-2l__prenoms' }, prenoms.join(' · ')));
             return wrap;
         }
-        return document.createTextNode(eq.nom || '— sans nom —');
+        var simple = el('span', null, eq.nom || '— sans nom —');
+        var badgeSimple = badgeTS(tetesDeSerie(), eq.id);
+        if (badgeSimple) simple.appendChild(badgeSimple);
+        return simple;
     }
 
     // Crée ou retrouve un joueur (nom + prénom). Renvoie l'id.
@@ -507,15 +513,15 @@
     // Rang de tête de série d'une équipe : TS1 = la meilleure paire (cf. comparerForce,
     // qui sait que les points FFT se lisent à l'envers du niveau 1-10).
     // Les équipes sans poids saisi n'en ont pas.
-    // On limite l'affichage aux N meilleures, N = nombre de poules (une TS par poule),
-    // et au minimum aux 4 meilleures quand il y a moins de poules.
+    // Toutes les équipes sont numérotées, jusqu'à la dernière (demande du 04/12/2026).
     function tetesDeSerie() {
         // Formats à têtes de série exemptées ("4 TS + 2 poules de 3" et
         // "4 TS + 2 poules de 4") : les têtes de série sont exactement les
         // équipes hors poule, quel que soit leur poids saisi.
         if (isConfig4ts2p3() || isConfig4ts3p3() || isConfig4ts2p4()) {
             var out4 = {};
-            tsHorsPoule().forEach(function (eq, i) {
+            var autres = trierParForce(equipes.filter(function (e) { return e.poule_id && equipePoids(e) != null; }));
+            tsHorsPoule().concat(autres).forEach(function (eq, i) {
                 out4[eq.id] = { rang: i + 1, poids: equipePoids(eq) };
             });
             return out4;
@@ -526,12 +532,17 @@
 
         var tries = trierParForce(avecPoids);
 
-        var nbTS = Math.max(poules.length, Math.min(4, tries.length));
         var out = {};
-        tries.slice(0, nbTS).forEach(function (eq, i) {
+        tries.forEach(function (eq, i) {
             out[eq.id] = { rang: i + 1, poids: equipePoids(eq) };
         });
         return out;
+    }
+
+    // « TS3 · Nom / Nom », là où un badge n'est pas possible (vue tableau, tirage TV).
+    function equipeAvecTS(eq) {
+        var t = eq && tetesDeSerie()[eq.id];
+        return (t ? 'TS' + t.rang + ' · ' : '') + equipeAffichage(eq);
     }
 
     // Badge "TS n" à accrocher à côté d'un nom d'équipe. null si pas tête de série.
@@ -1351,7 +1362,7 @@
                 .filter(function (id) { return placements[id] === idx; })
                 .map(function (id) {
                     var e = equipes.find(function (x) { return x.id === id; });
-                    return { nom: e ? equipeAffichage(e) : '?', nouveau: id === dernierId };
+                    return { nom: e ? equipeAvecTS(e) : '?', nouveau: id === dernierId };
                 });
             return { nom: p.nom, equipes: dedans };
         });
@@ -1425,7 +1436,7 @@
         var seed = Date.now() & 0x7fffffff;
         var a7 = equipes.length === 7;
         var plan = TournoiTirage.preparerTirageTableau({
-            equipes: tries.map(function (e) { return { id: e.id, nom: equipeAffichage(e) }; }),
+            equipes: tries.map(function (e) { return { id: e.id, nom: equipeAvecTS(e) }; }),
             taille: 8,
             nbTS: nbTS,
             seed: seed
@@ -1552,7 +1563,7 @@
         var tries = trierParForce(equipes);
         var seed = Date.now() & 0x7fffffff;
         var plan = TournoiTirage.preparerTirage({
-            equipes: tries.map(function (e) { return { id: e.id, nom: equipeAffichage(e) }; }),
+            equipes: tries.map(function (e) { return { id: e.id, nom: equipeAvecTS(e) }; }),
             nbPoules: nbPoules,
             nbTS: nbTS,
             nbHorsPoule: compo.horsPoule || 0,
@@ -2656,7 +2667,7 @@
             var seed = Date.now() & 0x7fffffff;
             var r = repechageTableau7(matchs, seed);
             if (!r) { render(); showToast('Repêchage déjà fait, ou quarts pas tous terminés.', 'error'); return; }
-            var nom = function (id) { return equipeAffichage(equipes.find(function (e) { return e.id === id; })); };
+            var nom = function (id) { return equipeAvecTS(equipes.find(function (e) { return e.id === id; })); };
             if (!confirm('Tirer au sort l\'équipe repêchée ?\n\n'
                 + r.candidates.map(function (id) { return '  • ' + nom(id); }).join('\n')
                 + '\n\nElle jouera le 4e quart contre la TS 1. Le tirage s\'affichera sur l\'écran TV.')) return;
@@ -2666,13 +2677,14 @@
             // Une seule écriture : les 4 matchs sont remplis ensemble ou pas du tout.
             var res = await supa.from('matchs').upsert(r.matchs).select();
             if (res.error) throw new Error(res.error.message);
-            var trace = await supa.from('tournois').update({
-                tirage_ordre: (currentTournoi.tirage_ordre || []).concat([{
+            // Trace relue en base : currentTournoi n'a pas celle d'un tirage fait sans recharger la page.
+            var avant = await supa.from('tournois').select('tirage_ordre').eq('id', currentTournoi.id).single();
+            var trace = avant.error ? avant : await supa.from('tournois').update({
+                tirage_ordre: (avant.data.tirage_ordre || []).concat([{
                     equipe_id: r.choisie, nom: nom(r.choisie), position: 6, type: 'repechage', graine: seed
                 }])
-            }).eq('id', currentTournoi.id).select().single();
+            }).eq('id', currentTournoi.id);
             if (trace.error) console.error('[repêchage] trace', trace.error);
-            else currentTournoi = trace.data;
             await publierEtatTirage({ phase: 'resultat', equipe: nom(r.choisie), poule: '4e quart contre la TS 1',
                                       motif: 'Équipe repêchée, tirée au sort' });
             await loadDetails();
@@ -7490,14 +7502,11 @@
                 : 'Toutes les équipes sont assignées. Dépose ici pour retirer d\'une poule.'));
         } else {
             // Les têtes de série en haut de liste.
-            var tsUnassigned = tetesDeSerie();
             var sortedUnassigned = trierParForce(unassigned);
             sortedUnassigned.forEach(function (eq) {
                 var item = el('div', { class: 'equipe-item equipe-item--draggable' });
                 item.appendChild(el('span', { class: 'drag-handle', title: 'Glisser' }, '⋮⋮'));
                 item.appendChild(el('span', { class: 'equipe-nom' }, equipeAffichage2L(eq)));
-                var tsU = badgeTS(tsUnassigned, eq.id);
-                if (tsU) item.appendChild(tsU);
                 item.appendChild(makeNiveauInput(eq));
                 item.appendChild(el('button', { class: 'icon-btn icon-btn--danger', onclick: function () { deleteEquipe(eq.id); }, title: 'Supprimer' }, '🗑'));
                 makeDraggableEquipe(item, eq);
@@ -7572,7 +7581,6 @@
 
         // Liste poules + équipes dedans
         if (poules.length > 0) {
-            var tsPoules = tetesDeSerie();
             var grid = el('div', { class: 'poules-grid' });
             poules.forEach(function (p) {
                 var pcard = el('div', { class: 'poule-card' });
@@ -7609,8 +7617,6 @@
                             row.appendChild(el('span', { class: 'poule-pos-badge', title: 'Position calculée' }, '#' + s.pos));
                         }
                         row.appendChild(el('span', { class: 'equipe-nom' }, equipeAffichage2L(eq)));
-                        var tsBadge = badgeTS(tsPoules, eq.id);
-                        if (tsBadge) row.appendChild(tsBadge);
                         if (s && s.mj > 0) {
                             row.appendChild(el('span', { class: 'poule-stats', title: 'V-D · diff sets · diff jeux' },
                                 s.v + '-' + s.d + ' · ' + ((s.sg - s.sp) >= 0 ? '+' : '') + (s.sg - s.sp)
@@ -8205,7 +8211,7 @@
                 heureDe: heureTheorique,
                 nomEquipe: function (id) {
                     var e = equipes.find(function (x) { return x.id === id; });
-                    return e ? equipeAffichage(e) : '?';
+                    return e ? equipeAvecTS(e) : '?';
                 },
                 libelleVide: function (m, side) {
                     // Provenance plutôt que « ? » : le joueur éliminé veut savoir
@@ -8242,7 +8248,7 @@
                     },
                     nomEquipe: function (id) {
                         var e = equipes.find(function (x) { return x.id === id; });
-                        return e ? equipeAffichage(e) : '?';
+                        return e ? equipeAvecTS(e) : '?';
                     },
                     libelleVide: function (m, side) {
                         var type = m['equipe_' + side + '_source_type'];
