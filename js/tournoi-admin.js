@@ -1190,11 +1190,12 @@
                 },
                 {
                     id: 'tableau_7',
-                    nom: '7 équipes · tableau direct, TS 1 exemptée de quart',
-                    detail: '3 quarts, demies, finale et petite finale (places 1-4). La TS 1 '
-                          + 'entre directement en demie. Les 3 perdants de quart jouent un '
-                          + 'triangulaire pour les places 5-7. 10 matchs, 3 par équipe '
-                          + '(2 pour la TS 1), classement complet de 1 à 7.',
+                    nom: '7 équipes · tableau direct avec une équipe repêchée',
+                    detail: '3 quarts, puis la TS 1 joue le 4e quart contre une équipe perdante, '
+                          + 'tirée au sort. Demies, finale et petite finale (places 1-4), '
+                          + 'triangulaire des 3 éliminés pour les places 5-7. 11 matchs, 3 par '
+                          + 'équipe (4 pour la repêchée), classement complet de 1 à 7. '
+                          + 'Repêchage à faire valider par le juge-arbitre.',
                     homologable: false,
                     requis: '7 équipes, sans poules',
                     compo: { poules: [], horsPoule: 7 },
@@ -1434,7 +1435,7 @@
             + 'Format : ' + format.nom + '\n\n'
             + 'Déroulé (règle FFT III.4) :\n'
             + '  1. TS 1 (' + (tries[0] ? equipeAffichage(tries[0]) : '?') + ') placée en bas du tableau'
-            + (a7 ? ', exemptée de quart' : '') + '\n'
+            + (a7 ? ', contre une équipe repêchée' : '') + '\n'
             + '  2. TS 2 (' + (tries[1] ? equipeAffichage(tries[1]) : '?') + ') placée en haut du tableau\n'
             + '  3. Tirage au sort de TS 3 et TS 4\n'
             + '  4. Tirage au sort des ' + (equipes.length - 4) + ' autres équipes\n'
@@ -1446,7 +1447,7 @@
         tirageEnCours = true;
         var suivi = panneauTirage();
         var placees = {};   // position -> {nom}
-        if (a7) placees[6] = { nom: 'Exempt' };
+        if (a7) placees[6] = { nom: 'Équipe repêchée' };
 
         function instantaneTableau(dernier) {
             var cases = [];
@@ -2571,32 +2572,34 @@
         showToast('Tableau de 8 créé : 4 quarts de finale.', 'ok');
     }
 
-    // Tableau de 7 : les 10 matchs sont créés d'avance, reliés entre eux.
+    // Tableau de 7 : les 11 matchs sont créés d'avance, reliés entre eux.
     // propagateFinale() les remplit au fil des résultats, sans tour à générer.
-    // `ordre8` = positions du tirage ; la 6 est vide (exempt), la 7 est la TS 1.
+    // `ordre8` = positions du tirage ; la 6 est vide, la 7 est la TS 1. Les places
+    // null sont remplies après les 3 quarts par repechageTableau7().
     function planTableau7(ordre8, nbTerrains, nouvelId) {
         var ids = [];
-        for (var i = 0; i < 10; i++) ids.push(nouvelId());
+        for (var i = 0; i < 11; i++) ids.push(nouvelId());
         var G = function (n) { return { type: 'gagnant', ordre: n }; };
         var P = function (n) { return { type: 'perdant', ordre: n }; };
         return [
             ['principal', 1, ordre8[0], ordre8[1]],   // quarts
             ['principal', 2, ordre8[2], ordre8[3]],
             ['principal', 3, ordre8[4], ordre8[5]],
-            ['principal', 1, G(0), G(1)],             // demies
-            ['principal', 2, G(2), ordre8[7]],
-            ['principal', 1, G(3), G(4)],             // finale, petite finale
-            ['principal', 2, P(3), P(4)],
-            ['places_5_7', 3, P(0), P(1)],            // triangulaire des perdants de quart
-            ['places_5_7', 3, P(0), P(2)],
-            ['places_5_7', 3, P(1), P(2)]
+            ['principal', 1, null, ordre8[7]],        // 4e quart : repêchée - TS 1
+            ['principal', 2, G(0), G(1)],             // demies
+            ['principal', 1, G(2), G(3)],
+            ['principal', 1, G(4), G(5)],             // finale, petite finale
+            ['principal', 2, P(4), P(5)],
+            ['places_5_7', 3, null, null],            // triangulaire : 2 perdants non repêchés
+            ['places_5_7', 2, null, P(3)],            // et perdant du 4e quart
+            ['places_5_7', 3, null, P(3)]
         ].map(function (l, n) {
             var m = {
                 id: ids[n], tournoi_id: currentTournoi.id, phase: 'finale', bracket: l[0],
                 status: 'en_attente', ordre: n, terrain: ((l[1] - 1) % nbTerrains) + 1
             };
             [['a', l[2]], ['b', l[3]]].forEach(function (c) {
-                var lien = typeof c[1] === 'object' ? c[1] : null;
+                var lien = c[1] && typeof c[1] === 'object' ? c[1] : null;
                 m['equipe_' + c[0] + '_id'] = lien ? null : c[1];
                 m['equipe_' + c[0] + '_source_match_id'] = lien ? ids[lien.ordre] : null;
                 m['equipe_' + c[0] + '_source_ordre'] = lien ? lien.ordre : null;
@@ -2614,7 +2617,75 @@
         if (res.error) throw new Error('création du tableau : ' + res.error.message);
         matchs = matchs.concat(res.data);
         render();
-        showToast('Tableau de 7 créé : 3 quarts, TS 1 en demie.', 'ok');
+        showToast('Tableau de 7 créé. Après les 3 premiers quarts, tire au sort l\'équipe repêchée.', 'ok');
+    }
+
+    // Les 4 matchs en attente du repêchage, remplis selon la graine du tirage.
+    // Renvoie null tant que les 3 premiers quarts ne sont pas joués, ou si c'est fait.
+    function repechageTableau7(liste, seed) {
+        if (!isConfigTableau7()) return null;
+        var par = {};
+        liste.forEach(function (m) { if (m.phase === 'finale') par[m.ordre] = m; });
+        if (!par[10] || par[3].equipe_a_id) return null;
+        var quarts = [par[0], par[1], par[2]];
+        if (quarts.some(function (m) { return m.status !== 'termine' || !m.vainqueur_id; })) return null;
+        var perdantDe = function (m) { return m.vainqueur_id === m.equipe_a_id ? m.equipe_b_id : m.equipe_a_id; };
+        // Une paire battue par forfait ou disqualifiée ne peut pas être repêchée.
+        var candidates = quarts.filter(function (m) { return !m.issue || m.issue === 'normal'; }).map(perdantDe);
+        if (!candidates.length) return null;
+        var choisie = TournoiTirage.melanger(candidates, TournoiTirage.makeRng(seed))[0];
+        var autres = quarts.map(perdantDe).filter(function (id) { return id !== choisie; });
+        return {
+            candidates: candidates,
+            choisie: choisie,
+            matchs: [
+                Object.assign({}, par[3], { equipe_a_id: choisie }),
+                Object.assign({}, par[8], { equipe_a_id: autres[0], equipe_b_id: autres[1] }),
+                Object.assign({}, par[9], { equipe_a_id: autres[0] }),
+                Object.assign({}, par[10], { equipe_a_id: autres[1] })
+            ]
+        };
+    }
+
+    async function tirerRepechee() {
+        if (guardReadOnly()) return;
+        if (tirageEnCours) { showToast('Un tirage est déjà en cours.', 'error'); return; }
+        tirageEnCours = true;
+        try {
+            await loadDetails();   // un autre poste a pu saisir un score ou faire le tirage
+            var seed = Date.now() & 0x7fffffff;
+            var r = repechageTableau7(matchs, seed);
+            if (!r) { render(); showToast('Repêchage déjà fait, ou quarts pas tous terminés.', 'error'); return; }
+            var nom = function (id) { return equipeAffichage(equipes.find(function (e) { return e.id === id; })); };
+            if (!confirm('Tirer au sort l\'équipe repêchée ?\n\n'
+                + r.candidates.map(function (id) { return '  • ' + nom(id); }).join('\n')
+                + '\n\nElle jouera le 4e quart contre la TS 1. Le tirage s\'affichera sur l\'écran TV.')) return;
+
+            await publierEtatTirage({ phase: 'roue', paires: r.candidates.map(nom) });
+            await pause(3000);
+            // Une seule écriture : les 4 matchs sont remplis ensemble ou pas du tout.
+            var res = await supa.from('matchs').upsert(r.matchs).select();
+            if (res.error) throw new Error(res.error.message);
+            var trace = await supa.from('tournois').update({
+                tirage_ordre: (currentTournoi.tirage_ordre || []).concat([{
+                    equipe_id: r.choisie, nom: nom(r.choisie), position: 6, type: 'repechage', graine: seed
+                }])
+            }).eq('id', currentTournoi.id).select().single();
+            if (trace.error) console.error('[repêchage] trace', trace.error);
+            else currentTournoi = trace.data;
+            await publierEtatTirage({ phase: 'resultat', equipe: nom(r.choisie), poule: '4e quart contre la TS 1',
+                                      motif: 'Équipe repêchée, tirée au sort' });
+            await loadDetails();
+            render();
+            showToast('Équipe repêchée : ' + nom(r.choisie), 'ok');
+            await pause(6000);
+        } catch (err) {
+            console.error('[repêchage]', err);
+            showToast('Repêchage interrompu : ' + (err.message || err), 'error');
+        } finally {
+            await publierEtatTirage(null).catch(function () {});
+            tirageEnCours = false;
+        }
     }
 
     async function genererSqueletteMaison2p4() {
@@ -7832,9 +7903,8 @@
             // (formats 4 TS + 2 poules de 3, et 4 TS + 2 poules de 4).
             // Les places 5-8 ne viennent PAS d'ici :
             // elles sortent du tableau de consolation, qui a ses propres brackets.
-            // 7 matchs : même chose avec 3 quarts (tableau de 7, TS 1 exemptée).
-            if (nbMatchs === 8 || nbMatchs === 7) {
-                var finale8 = ms[nbMatchs - 2], petite8 = ms[nbMatchs - 1];
+            if (nbMatchs === 8) {
+                var finale8 = ms[6], petite8 = ms[7];
                 pairPlaces(finale8, offset, offset + 1, out);
                 pairPlaces(petite8, offset + 2, offset + 3, out);
                 return out;
@@ -8195,6 +8265,14 @@
                 boiteMc.appendChild(vueMc);
                 card.appendChild(boiteMc);
             }
+        }
+
+        if (repechageTableau7(matchs, 1)) {
+            card.appendChild(el('button', {
+                class: 'btn-live btn-live--primary',
+                style: 'margin:0.75rem 0;width:100%',
+                onclick: tirerRepechee
+            }, '🎲 Tirer au sort l\'équipe repêchée (4e quart contre la TS 1)'));
         }
 
         if (matchs.length === 0) {

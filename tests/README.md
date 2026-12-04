@@ -19,7 +19,7 @@ cd tests && for f in test-*.js; do node "$f" || echo "ÉCHEC : $f"; done
   Tableau », tirage des TS 3 et 4, reproductibilité du tirage par sa graine,
   et simulation complète des 12 matchs vérifiant les 3 matchs par paire et le
   classement de 1 à 8 (chapitre III.4).
-- `test-tableau7.js` — tableau direct de 7 équipes (TS 1 exemptée de quart) : tirage,
+- `test-tableau7.js` — tableau direct de 7 équipes (4e quart contre une équipe repêchée) : tirage,
   tournoi complet simulé, classement de 1 à 7, et saisie d'un joueur manquant au pointage.
 - `test-temps.js` — temps de repos réglementaire par format (1h30 / 1h / 30 min /
   15 min) et contrôle du repos écoulé.
