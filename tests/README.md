@@ -21,6 +21,8 @@ cd tests && for f in test-*.js; do node "$f" || echo "ÉCHEC : $f"; done
   classement de 1 à 8 (chapitre III.4).
 - `test-tableau7.js` — tableau direct de 7 équipes (4e quart contre une équipe repêchée) : tirage,
   tournoi complet simulé, classement de 1 à 7, et saisie d'un joueur manquant au pointage.
+- `test-numeros-ts.js` — numéros TS1, TS2… de toutes les équipes, identiques dans l'admin,
+  sur la télé, la page publique et l'impression.
 - `test-temps.js` — temps de repos réglementaire par format (1h30 / 1h / 30 min /
   15 min) et contrôle du repos écoulé.
 - `test-partenaires-licences.js` — recherche de partenaire (confidentialité, anti-abus,

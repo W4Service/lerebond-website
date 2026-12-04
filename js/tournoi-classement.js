@@ -273,8 +273,29 @@
         return lignes;
     }
 
+    // Numérote toutes les équipes de la plus forte (ts = 1) à la plus faible, même
+    // ordre que comparerForce() dans l'admin. Sans poids saisi : pas de numéro.
+    function numeroterTS(equipes, modeFFT) {
+        var poids = function (e) {
+            if (!modeFFT) return e.niveau == null ? null : -e.niveau;
+            if (e.points_j1 == null && e.points_j2 == null) return null;
+            return (e.points_j1 || 0) + (e.points_j2 || 0);
+        };
+        equipes.filter(function (e) { return poids(e) != null; })
+            .sort(function (a, b) { return poids(a) - poids(b) || String(a.nom).localeCompare(String(b.nom), 'fr'); })
+            .forEach(function (e, i) { e.ts = i + 1; });
+        return equipes;
+    }
+
+    // « TS3 · Nom / Nom », ou le nom seul si l'équipe n'a pas de numéro.
+    function nomTS(e, nom) {
+        return (e && e.ts ? 'TS' + e.ts + ' · ' : '') + nom;
+    }
+
     var api = {
         classerPoule: classerPoule,
+        numeroterTS: numeroterTS,
+        nomTS: nomTS,
         departager: departager,
         manche: manche,
         BAREME: {

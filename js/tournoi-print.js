@@ -54,13 +54,14 @@
     }
 
     function eqName(eq) { return eq ? eq.nom : null; }
+    function nomTS(e) { return TournoiClassement.nomTS(e, e.nom); }
     function findEq(equipes, id) { return equipes.find(function (e) { return e.id === id; }); }
 
     function eqLabel(m, side, equipes, poules) {
         var id = side === 'a' ? m.equipe_a_id : m.equipe_b_id;
         if (id) {
             var e = findEq(equipes, id);
-            return e ? e.nom : '?';
+            return e ? nomTS(e) : '?';
         }
         var sOrdre = side === 'a' ? m.equipe_a_source_ordre : m.equipe_b_source_ordre;
         var sType = side === 'a' ? m.equipe_a_source_type : m.equipe_b_source_type;
@@ -104,7 +105,7 @@
         var nomFor = function (id) {
             if (!id) return null;
             var e = findEq(equipes, id);
-            return e ? e.nom : null;
+            return e ? nomTS(e) : null;
         };
         var winnerOf = function (m) {
             if (!m || m.status !== 'termine' || !m.vainqueur_id) return null;
@@ -189,6 +190,7 @@
     }
 
     function render(tournoi, poules, equipes, matchs) {
+        TournoiClassement.numeroterTS(equipes, tournoi.mode_classement === 'fft');
         var c = document.getElementById('content');
         c.innerHTML = '';
 
@@ -276,7 +278,7 @@
                 } else {
                     eqs.forEach(function (eq) {
                         var li = el('li');
-                        li.appendChild(document.createTextNode(eq.nom));
+                        li.appendChild(document.createTextNode(nomTS(eq)));
                         // Affiche niveau ou poids FFT
                         if (tournoi.mode_classement === 'fft' && (eq.points_j1 != null || eq.points_j2 != null)) {
                             var sum = (eq.points_j1 || 0) + (eq.points_j2 || 0);

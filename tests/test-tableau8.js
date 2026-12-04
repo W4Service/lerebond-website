@@ -140,7 +140,7 @@ function extraireFn(nom, source) {
     return source.slice(i, k);
 }
 var findEq = function (equipes, id) { return equipes.find(function (e) { return e.id === id; }); };
-var computeClassementFinal = new Function('findEq', 'return ' + extraireFn('computeClassementFinal', srcPrint))(findEq);
+var computeClassementFinal = new Function('findEq', 'nomTS', 'return ' + extraireFn('computeClassementFinal', srcPrint))(findEq, function (e) { return e.nom; });
 
 // Tableau tiré : positions 0..7. Le plus fort de chaque match gagne (ordre E1 > E2 > ...).
 var tirage = T.preparerTirageTableau({ equipes: eq8(), nbTS: 4, seed: 42 });

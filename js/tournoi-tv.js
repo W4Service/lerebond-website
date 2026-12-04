@@ -182,9 +182,13 @@
         for (var i = 0; i < joueurs.length; i++) if (joueurs[i].id === id) return joueurs[i];
         return null;
     }
+    // Numéro TS devant le nom (posé par TournoiClassement.numeroterTS au chargement).
+    function avecTS(e, nom) {
+        return (e.ts ? 'TS' + e.ts + ' · ' : '') + nom;
+    }
     function eqName(equipes, id) {
         var e = findEq(equipes, id);
-        return e ? e.nom : '?';
+        return e ? avecTS(e, e.nom) : '?';
     }
     // Renvoie [ligne1, ligne2] pour l'affichage 2 lignes (utilisé dans les cartes de match).
     // Ligne 1 (gros) = noms de famille J1 / J2. Ligne 2 (petit) = prénoms J1 · J2.
@@ -201,11 +205,11 @@
             if (j1 && j1.prenom) prenoms.push(j1.prenom);
             if (j2 && j2.prenom) prenoms.push(j2.prenom);
             var l2 = prenoms.join(' · ');
-            return [l1, l2];
+            return [avecTS(e, l1), l2];
         }
         var parts = (e.nom || '').split('/');
         return [
-            (parts[0] || e.nom || '?').trim(),
+            avecTS(e, (parts[0] || e.nom || '?').trim()),
             (parts[1] || '').trim()
         ];
     }
@@ -220,12 +224,12 @@
         if (j1 || j2) {
             var p1 = j1 && j1.prenom ? j1.prenom : (j1 && j1.nom ? j1.nom : ((e.nom || '').split('/')[0] || '?'));
             var p2 = j2 && j2.prenom ? j2.prenom : (j2 && j2.nom ? j2.nom : ((e.nom || '').split('/')[1] || '?'));
-            return [String(p1).trim(), String(p2).trim()];
+            return [avecTS(e, String(p1).trim()), String(p2).trim()];
         }
         // Fallback : split sur " / "
         var parts = (e.nom || '').split('/');
         return [
-            (parts[0] || e.nom || '?').trim(),
+            avecTS(e, (parts[0] || e.nom || '?').trim()),
             (parts[1] || '').trim()
         ];
     }
@@ -456,6 +460,8 @@
 
     function render(tournoi, poules, equipes, matchs, joueurs) {
         joueurs = joueurs || [];
+        // Garde : un ancien tournoi-classement.js peut rester 10 min en cache sur la télé.
+        if (TournoiClassement.numeroterTS) TournoiClassement.numeroterTS(equipes, tournoi.mode_classement === 'fft');
         // Header
         document.getElementById('t-title').textContent = tournoi.nom || 'Tournoi';
         var subParts = [];
