@@ -192,7 +192,7 @@
                 var j = jeton(id);
                 if (j && parId[j.matchId]) { res.push({ match: parId[j.matchId], type: j.type, side: side }); return; }
                 var src = m['equipe_' + side + '_source_match_id'];
-                if (!id && src && parId[src]) {
+                if (src && parId[src] && (!id || m['equipe_' + side + '_source_type'])) {
                     res.push({ match: parId[src], type: m['equipe_' + side + '_source_type'] === 'perdant' ? 'perdant' : 'gagnant', side: side });
                     return;
                 }

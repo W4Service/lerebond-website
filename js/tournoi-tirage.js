@@ -265,6 +265,8 @@
      *
      * @param {Object} opts
      *   - equipes : [{id, nom}] triées de la plus forte à la plus faible
+     *   - taille  : places du tableau (défaut : nombre d'équipes). Une de plus que
+     *               d'équipes = la place face à la TS 1 reste vide, elle est exemptée
      *   - nbTS    : têtes de série placées (2 ou 4 ; 0 = tirage intégral)
      *   - seed    : graine du tirage
      * @returns {{seed, etapes:[], positions:{equipeId: index}}}
@@ -272,7 +274,8 @@
      */
     function preparerTirageTableau(opts) {
         var equipes = (opts.equipes || []).slice();
-        var taille = equipes.length;
+        var taille = opts.taille || equipes.length;
+        var exempt = taille > equipes.length;
         var nbTS = opts.nbTS || 0;
         var seed = (opts.seed == null ? 1 : opts.seed) >>> 0;
         var rng = makeRng(seed);
@@ -280,7 +283,7 @@
         var positions = {};
         var etapes = [];
         var libres = [];
-        for (var i = 0; i < taille; i++) libres.push(i);
+        for (var i = 0; i < taille; i++) if (!exempt || i !== taille - 2) libres.push(i);
 
         function occuper(equipe, pos, phase, commentaire) {
             positions[equipe.id] = pos;
@@ -294,7 +297,8 @@
 
         // --- 1. TS1 et TS2 : placement d'office, aux deux extrémités.
         if (nbTS >= 2 && taille >= 2) {
-            occuper(equipes[0], taille - 1, 'ts_office', 'TS 1 — bas du tableau (placement d\'office)');
+            occuper(equipes[0], taille - 1, 'ts_office', 'TS 1 — bas du tableau (placement d\'office)'
+                + (exempt ? ', exemptée de quart' : ''));
             occuper(equipes[1], 0, 'ts_office', 'TS 2 — haut du tableau (placement d\'office)');
         }
 

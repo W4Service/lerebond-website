@@ -258,9 +258,10 @@
             }
             // 8 matchs : 4 quarts + 2 demis + finale + petite finale
             // (format 4 TS + 2 poules de 3). Les places 5-8 viennent de la consolation.
-            if (nb === 8) {
-                pairPlaces(ms[6], offset, offset + 1, out);
-                pairPlaces(ms[7], offset + 2, offset + 3, out);
+            // 7 matchs : 3 quarts seulement (tableau de 7, TS 1 exemptée).
+            if (nb === 8 || nb === 7) {
+                pairPlaces(ms[nb - 2], offset, offset + 1, out);
+                pairPlaces(ms[nb - 1], offset + 2, offset + 3, out);
                 return out;
             }
             var finalGen = ms[ms.length - 1];

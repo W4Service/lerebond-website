@@ -80,6 +80,7 @@
         if (b === 'places_1_2') return 'Finale · places 1-2';
         if (b === 'places_3_4') return 'Match 3ᵉ place';
         if (b === 'places_5_6') return 'Match places 5-6';
+        if (b === 'places_5_7') return 'Triangulaire · places 5-7';
         if (b === 'places_7_8') return 'Match places 7-8';
         if (b === 'places_9_10') return 'Match places 9-10';
         if (b === 'places_11_12') return 'Match places 11-12';
@@ -119,6 +120,7 @@
         // demies sont alors en 5e et 6e position, pas en 1re et 2e. Sans ça,
         // on prenait les quarts pour des demies et le podium était faux.
         if (principal.length >= 8) principal = principal.slice(4);
+        else if (principal.length === 7) principal = principal.slice(3);   // tableau de 7 : 3 quarts
         if (principal.length >= 4) {
             var demi1 = principal[0], demi2 = principal[1];
             var finaleMatch = null, petiteFinale = null;

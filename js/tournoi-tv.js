@@ -383,6 +383,7 @@
         if (b === 'places_3_4') return 'Match 3ᵉ place';
         if (b === 'places_4_5') return 'Places 4-5';
         if (b === 'places_5_6') return 'Places 5-6';
+        if (b === 'places_5_7') return 'Triangulaire · 5-7';
         if (b === 'places_7_8') return 'Places 7-8';
         if (b === 'places_9_10') return 'Places 9-10';
         if (b === 'places_11_12') return 'Places 11-12';
