@@ -1189,6 +1189,19 @@
                     squelette: function () { return genererTableau8(null); }
                 },
                 {
+                    id: 'tableau_7',
+                    nom: '7 équipes · tableau direct, TS 1 exemptée de quart',
+                    detail: '3 quarts, demies, finale et petite finale (places 1-4). La TS 1 '
+                          + 'entre directement en demie. Les 3 perdants de quart jouent un '
+                          + 'triangulaire pour les places 5-7. 10 matchs, 3 par équipe '
+                          + '(2 pour la TS 1), classement complet de 1 à 7.',
+                    homologable: false,
+                    requis: '7 équipes, sans poules',
+                    compo: { poules: [], horsPoule: 7 },
+                    applicable: isConfigTableau7,
+                    squelette: function () { return lancerTirageTableau(this); }
+                },
+                {
                     id: 'maison_2p4',
                     nom: '2 poules de 4 · deux tableaux complets',
                     detail: 'Tableau A (places 1-4) avec les 1ers et 2es, tableau B (5-8) '
@@ -1409,8 +1422,10 @@
 
         var tries = trierParForce(equipes);
         var seed = Date.now() & 0x7fffffff;
+        var a7 = equipes.length === 7;
         var plan = TournoiTirage.preparerTirageTableau({
             equipes: tries.map(function (e) { return { id: e.id, nom: equipeAffichage(e) }; }),
+            taille: 8,
             nbTS: nbTS,
             seed: seed
         });
@@ -1418,10 +1433,11 @@
         if (!confirm('Lancer le tirage au sort du tableau ?\n\n'
             + 'Format : ' + format.nom + '\n\n'
             + 'Déroulé (règle FFT III.4) :\n'
-            + '  1. TS 1 (' + (tries[0] ? equipeAffichage(tries[0]) : '?') + ') placée en bas du tableau\n'
+            + '  1. TS 1 (' + (tries[0] ? equipeAffichage(tries[0]) : '?') + ') placée en bas du tableau'
+            + (a7 ? ', exemptée de quart' : '') + '\n'
             + '  2. TS 2 (' + (tries[1] ? equipeAffichage(tries[1]) : '?') + ') placée en haut du tableau\n'
             + '  3. Tirage au sort de TS 3 et TS 4\n'
-            + '  4. Tirage au sort des 4 autres équipes\n'
+            + '  4. Tirage au sort des ' + (equipes.length - 4) + ' autres équipes\n'
             + '\nLe tirage s\'affichera sur l\'écran TV.'
             + (homologue
                 ? '\nUne fois le tableau affiché, il ne devra plus être modifié.'
@@ -1430,6 +1446,7 @@
         tirageEnCours = true;
         var suivi = panneauTirage();
         var placees = {};   // position -> {nom}
+        if (a7) placees[6] = { nom: 'Exempt' };
 
         function instantaneTableau(dernier) {
             var cases = [];
@@ -1492,7 +1509,7 @@
             Object.keys(plan.positions).forEach(function (id) {
                 ordre8[plan.positions[id]] = id;
             });
-            await genererTableau8(ordre8);
+            await (a7 ? genererTableau7(ordre8) : genererTableau8(ordre8));
 
             await publierEtatTirage({ phase: 'fini', tableau: instantaneTableau(null) });
             await pause(6000);
@@ -2552,6 +2569,52 @@
         matchs = matchs.concat(res.data);
         render();
         showToast('Tableau de 8 créé : 4 quarts de finale.', 'ok');
+    }
+
+    // Tableau de 7 : les 10 matchs sont créés d'avance, reliés entre eux.
+    // propagateFinale() les remplit au fil des résultats, sans tour à générer.
+    // `ordre8` = positions du tirage ; la 6 est vide (exempt), la 7 est la TS 1.
+    function planTableau7(ordre8, nbTerrains, nouvelId) {
+        var ids = [];
+        for (var i = 0; i < 10; i++) ids.push(nouvelId());
+        var G = function (n) { return { type: 'gagnant', ordre: n }; };
+        var P = function (n) { return { type: 'perdant', ordre: n }; };
+        return [
+            ['principal', 1, ordre8[0], ordre8[1]],   // quarts
+            ['principal', 2, ordre8[2], ordre8[3]],
+            ['principal', 3, ordre8[4], ordre8[5]],
+            ['principal', 1, G(0), G(1)],             // demies
+            ['principal', 2, G(2), ordre8[7]],
+            ['principal', 1, G(3), G(4)],             // finale, petite finale
+            ['principal', 2, P(3), P(4)],
+            ['places_5_7', 3, P(0), P(1)],            // triangulaire des perdants de quart
+            ['places_5_7', 3, P(0), P(2)],
+            ['places_5_7', 3, P(1), P(2)]
+        ].map(function (l, n) {
+            var m = {
+                id: ids[n], tournoi_id: currentTournoi.id, phase: 'finale', bracket: l[0],
+                status: 'en_attente', ordre: n, terrain: ((l[1] - 1) % nbTerrains) + 1
+            };
+            [['a', l[2]], ['b', l[3]]].forEach(function (c) {
+                var lien = typeof c[1] === 'object' ? c[1] : null;
+                m['equipe_' + c[0] + '_id'] = lien ? null : c[1];
+                m['equipe_' + c[0] + '_source_match_id'] = lien ? ids[lien.ordre] : null;
+                m['equipe_' + c[0] + '_source_ordre'] = lien ? lien.ordre : null;
+                m['equipe_' + c[0] + '_source_type'] = lien ? lien.type : null;
+            });
+            return m;
+        });
+    }
+
+    async function genererTableau7(ordre8) {
+        // Une seule insertion : le tableau existe en entier ou pas du tout.
+        var res = await supa.from('matchs').insert(
+            planTableau7(ordre8, currentTournoi.nb_terrains || 1, function () { return crypto.randomUUID(); })
+        ).select();
+        if (res.error) throw new Error('création du tableau : ' + res.error.message);
+        matchs = matchs.concat(res.data);
+        render();
+        showToast('Tableau de 7 créé : 3 quarts, TS 1 en demie.', 'ok');
     }
 
     async function genererSqueletteMaison2p4() {
@@ -4249,6 +4312,10 @@
 
     function isConfigTableau8() {
         return poules.length === 0 && equipes.length === 8;
+    }
+
+    function isConfigTableau7() {
+        return poules.length === 0 && equipes.length === 7;
     }
 
     function isConfig2p4() {
@@ -5966,6 +6033,15 @@
             renameBtn.appendChild(el('span', { class: 'toggle-icon' }, '✏️'));
             renameBtn.appendChild(el('span', { class: 'toggle-label' }, 'Renommer'));
             toggles.appendChild(renameBtn);
+        } else {
+            var saisirBtn = el('button', {
+                class: 'toggle-btn',
+                title: 'Saisir le nom de ce joueur',
+                onclick: function () { saisirJoueurManquant(eq, suffix, nomJoueur); }
+            });
+            saisirBtn.appendChild(el('span', { class: 'toggle-icon' }, '✏️'));
+            saisirBtn.appendChild(el('span', { class: 'toggle-label' }, 'Saisir nom'));
+            toggles.appendChild(saisirBtn);
         }
         toggles.appendChild(renderJoueurToggle(eq, confirmeFlag, '📞', 'Confirmé'));
         toggles.appendChild(renderJoueurToggle(eq, presentFlag, '✅', 'Présent'));
@@ -5973,6 +6049,44 @@
         row.appendChild(toggles);
 
         return row;
+    }
+
+    // Joueur sans fiche dans l'équipe (partenaire « Anonyme » sur Ten'Up, équipe loisir).
+    async function saisirJoueurManquant(eq, suffix, nomActuel) {
+        if (guardReadOnly()) return;
+        var autre = findJoueur(suffix === 'j1' ? eq.joueur_j2_id : eq.joueur_j1_id);
+        var patch = {};
+        if (!autre) {
+            // Équipe sans aucune fiche : seul son nom est affiché, on ne change que lui.
+            var saisi = prompt('Nom du joueur :', nomActuel);
+            if (saisi == null) return;
+            saisi = saisi.replace(/\//g, ' ').trim();
+            if (!saisi) { showToast('Nom obligatoire', 'error'); return; }
+            var noms = nomsJoueurs(eq);
+            noms[suffix === 'j1' ? 0 : 1] = saisi;
+            patch.nom = noms.join(' / ');
+        } else {
+            var prenom = prompt('Prénom du joueur :', '');
+            if (prenom == null) return;
+            var nom = prompt('Nom du joueur :', '');
+            if (nom == null) return;
+            if (!prenom.trim() || !nom.trim()) { showToast('Nom et prénom obligatoires', 'error'); return; }
+            var id = await upsertJoueur(nom, prenom);
+            if (!id) return;
+            var prise = equipes.find(function (e) { return e.joueur_j1_id === id || e.joueur_j2_id === id; });
+            if (prise) { showToast('Ce joueur est déjà dans l\'équipe ' + equipeAffichage(prise), 'error'); return; }
+            patch['joueur_' + suffix + '_id'] = id;
+            var nomFiche = findJoueur(id).nom;
+            patch.nom = suffix === 'j1' ? nomFiche + ' / ' + autre.nom : autre.nom + ' / ' + nomFiche;
+            // Sans classement connu, le poids déjà posé sur l'équipe est gardé.
+            if (rangFFT(id) != null) patch['points_' + suffix] = rangFFT(id);
+        }
+        var res = await supa.from('equipes').update(patch).eq('id', eq.id).select().single();
+        if (res.error) { showToast('Erreur : ' + res.error.message, 'error'); console.error(res.error); return; }
+        var i = equipes.findIndex(function (e) { return e.id === eq.id; });
+        if (i >= 0) equipes[i] = res.data;
+        showToast('Équipe mise à jour : ' + equipeAffichage(res.data), 'ok');
+        render();
     }
 
     // Modifie le nom et/ou le prénom d'un joueur (impacte tous les tournois où il participe).
@@ -7718,8 +7832,9 @@
             // (formats 4 TS + 2 poules de 3, et 4 TS + 2 poules de 4).
             // Les places 5-8 ne viennent PAS d'ici :
             // elles sortent du tableau de consolation, qui a ses propres brackets.
-            if (nbMatchs === 8) {
-                var finale8 = ms[6], petite8 = ms[7];
+            // 7 matchs : même chose avec 3 quarts (tableau de 7, TS 1 exemptée).
+            if (nbMatchs === 8 || nbMatchs === 7) {
+                var finale8 = ms[nbMatchs - 2], petite8 = ms[nbMatchs - 1];
                 pairPlaces(finale8, offset, offset + 1, out);
                 pairPlaces(petite8, offset + 2, offset + 3, out);
                 return out;
