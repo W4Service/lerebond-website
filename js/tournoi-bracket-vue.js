@@ -210,19 +210,6 @@
         var orig = {};
         tous.forEach(function (m) { orig[m.id] = origines(m); });
 
-        var prof = {};
-        var profondeur = function (m, pile) {
-            if (prof[m.id] != null) return prof[m.id];
-            pile = pile || {};
-            if (pile[m.id]) return 0; // garde-fou : jamais de boucle
-            pile[m.id] = true;
-            var p = 0;
-            orig[m.id].forEach(function (o) { p = Math.max(p, profondeur(o.match, pile) + 1); });
-            prof[m.id] = p;
-            return p;
-        };
-        tous.forEach(function (m) { profondeur(m); });
-
         // Un bracket alimenté par un seul autre bracket de classement le
         // prolonge (consolation 5-8 → places 5-6 et 7-8) : même bloc.
         var brackets = [];
@@ -237,7 +224,10 @@
                     if (sources.indexOf(o.match.bracket) < 0) sources.push(o.match.bracket);
                 });
             });
-            if (sources.length === 1 && sources[0] !== b && sources[0] !== 'principal') parent[b] = sources[0];
+            // Finale et petite finale créées à part (places_1_2 / places_3_4)
+            // ferment le tableau principal.
+            var finDuPrincipal = b === 'places_1_2' || b === 'places_3_4';
+            if (sources.length === 1 && sources[0] !== b && (sources[0] !== 'principal' || finDuPrincipal)) parent[b] = sources[0];
         });
         var racine = function (b) {
             var vus = {};
@@ -253,14 +243,35 @@
         var listeBlocs = Object.keys(blocs).map(function (k) { return blocs[k]; })
             .sort(function (a, b) { return ordreBloc(a.bracket) - ordreBloc(b.bracket); });
 
+        // Colonne = distance au dernier tour du bloc, pas au premier : une
+        // équipe qui entre plus tard (entrées échelonnées) joue son 8e dans la
+        // même colonne que les 8es issus des 16es.
+        var suivants = {};
+        tous.forEach(function (m) {
+            orig[m.id].forEach(function (o) {
+                if (racine(o.match.bracket) === racine(m.bracket)) (suivants[o.match.id] = suivants[o.match.id] || []).push(m);
+            });
+        });
+        var haut = {};
+        var hauteur = function (m, pile) {
+            if (haut[m.id] != null) return haut[m.id];
+            pile = pile || {};
+            if (pile[m.id]) return 0; // garde-fou : jamais de boucle
+            pile[m.id] = true;
+            var h = 0;
+            (suivants[m.id] || []).forEach(function (s) { h = Math.max(h, hauteur(s, pile) + 1); });
+            haut[m.id] = h;
+            return h;
+        };
+
         var numero = {};
         var n = 0;
         listeBlocs.forEach(function (bl) {
-            var min = Infinity;
-            bl.matchs.forEach(function (m) { min = Math.min(min, prof[m.id]); });
+            var max = 0;
+            bl.matchs.forEach(function (m) { max = Math.max(max, hauteur(m)); });
             var cols = [];
             bl.matchs.forEach(function (m) {
-                var c = prof[m.id] - min;
+                var c = max - hauteur(m);
                 (cols[c] = cols[c] || []).push(m);
             });
             bl.colonnes = cols.filter(Boolean).map(function (ms) {
