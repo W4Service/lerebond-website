@@ -1141,6 +1141,19 @@
                     finale: genererPhaseFinale3p3
                 },
                 {
+                    id: 'maison_3p3_tableau',
+                    nom: '3 poules de 3 · demies + matchs de classement',
+                    detail: 'Demi-finales avec les 3 premiers de poule et le meilleur 2e, puis '
+                          + 'finale et petite finale (places 1-4). Les 2 autres 2es jouent les '
+                          + 'places 5-6, les 3 troisièmes un triangulaire pour les places 7-9. '
+                          + '8 matchs de phase finale.',
+                    homologable: true,
+                    requis: '3 poules de 3 équipes (9 équipes)',
+                    compo: { poules: [3, 3, 3], horsPoule: 0 },
+                    applicable: isConfig3p3,
+                    squelette: function () { return genererSqueletteMaison3x4Tri(true); }
+                },
+                {
                     id: 'maison_3x4',
                     nom: '3 poules de 4 · tableau + matchs de placement',
                     detail: 'Demi-finales, finale et petite finale (1-4), puis un match '
@@ -2335,7 +2348,8 @@
 
     // Variante du squelette maison 3p×4 : remplace les matchs places 7-8, 9-10, 11-12
     // par 2 triangulaires (3 matchs chacun) pour places 7-9 et 10-12.
-    async function genererSqueletteMaison3x4Tri() {
+    // sans4es : variante 3 poules de 3 (pas de 4es, donc pas de triangulaire 10-12).
+    async function genererSqueletteMaison3x4Tri(sans4es) {
         var poulesOrdonnees = poules.slice().sort(function (a, b) { return a.ordre - b.ordre; });
         if (poulesOrdonnees.length !== 3) return;
 
@@ -2395,9 +2409,9 @@
         newMatchs.push(Object.assign({}, base('places_7_9', ordre++), rangP(P2, 3), rangP_b(P3, 3)));
 
         // Triangulaire places 10-12 : 4es des poules P1×P2, P1×P3, P2×P3
-        newMatchs.push(Object.assign({}, base('places_10_12', ordre++), rangP(P1, 4), rangP_b(P2, 4)));
-        newMatchs.push(Object.assign({}, base('places_10_12', ordre++), rangP(P1, 4), rangP_b(P3, 4)));
-        newMatchs.push(Object.assign({}, base('places_10_12', ordre++), rangP(P2, 4), rangP_b(P3, 4)));
+        if (!sans4es) newMatchs.push(Object.assign({}, base('places_10_12', ordre++), rangP(P1, 4), rangP_b(P2, 4)));
+        if (!sans4es) newMatchs.push(Object.assign({}, base('places_10_12', ordre++), rangP(P1, 4), rangP_b(P3, 4)));
+        if (!sans4es) newMatchs.push(Object.assign({}, base('places_10_12', ordre++), rangP(P2, 4), rangP_b(P3, 4)));
 
         var res = await supa.from('matchs').insert(newMatchs).select();
         if (res.error) { showToast('Erreur squelette : ' + res.error.message, 'error'); console.error(res.error); return; }

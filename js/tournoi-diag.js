@@ -125,7 +125,7 @@
                 var termines = ms.filter(function (m) { return m.status === 'termine' && m.vainqueur_id; }).length;
                 var pret = ms.filter(function (m) { return m.equipe_a_id && m.equipe_b_id; }).length;
                 var connu = ['principal', 'consolation_5_8', 'places_5_6', 'places_7_8',
-                    'places_9_10', 'places_11_12', 'places_1_2', 'places_3_4'].indexOf(bk) >= 0;
+                    'places_9_10', 'places_11_12', 'places_1_2', 'places_3_4', 'places_7_9'].indexOf(bk) >= 0;
                 return [
                     connu ? bk : { texte: bk + ' ⚠', classe: 'ko' },
                     ms.length,
