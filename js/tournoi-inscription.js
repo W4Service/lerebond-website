@@ -105,6 +105,14 @@
         ligneContact.appendChild(champ('Téléphone', tel, obligatoire ? null : 'E-mail ou téléphone : pour qu\'il/elle confirme'));
         bloc.appendChild(ligneContact);
 
+        // Tournoi homologué : la licence part avec l'inscription dans LiveXperience (refusée sans).
+        var licence = null;
+        if (tournoi.homologue) {
+            licence = saisie('text', slot + '_licence', '1234567 A', 'off');
+            licence.required = true; licence.maxLength = 12;
+            bloc.appendChild(champ('N° de licence FFT', licence, '7 chiffres, parfois suivis d\'une lettre (carte de licence ou appli Ten\'Up)'));
+        }
+
         function majBadge() {
             var c = choix[slot];
             badge.className = 'ins-fft' + (c ? ' ins-fft--ok' : '');
@@ -138,7 +146,7 @@
                 }
             });
         });
-        return { bloc: bloc, prenom: prenom, nom: nom, email: email, tel: tel, majBadge: majBadge };
+        return { bloc: bloc, prenom: prenom, nom: nom, email: email, tel: tel, licence: licence, majBadge: majBadge };
     }
 
     var j1, j2, zoneAlerte, zonePoids, bouton;
@@ -203,6 +211,7 @@
         if (p) {
             j1.prenom.value = p.prenom || ''; j1.nom.value = p.nom || '';
             j1.email.value = p.email || ''; j1.tel.value = p.telephone || '';
+            if (j1.licence) j1.licence.value = p.licence || '';
             if (p.fft) choix.j1 = p.fft;
         }
         var q = new URLSearchParams(location.search);
@@ -261,9 +270,12 @@
         return {
             prenom: b.prenom.value.trim(), nom: b.nom.value.trim(),
             email: b.email.value.trim(), telephone: b.tel.value.trim(),
+            licence: b.licence ? b.licence.value.replace(/\s+/g, '').toUpperCase() : '',
             id_crm: c ? c.id_crm : null, genre: c ? c.genre : null
         };
     }
+    // Même règle que la base (licence_normalisee) et que le workflow LiveXperience.
+    var LICENCE = /^\d{5,8}[A-Z]?$/;
 
     async function envoyer(form, message, piege, caseAccord) {
         if (piege.value) return;
@@ -271,6 +283,11 @@
         if (!a.prenom || !a.nom || !b.prenom || !b.nom) return alerte('Prénom et nom des deux joueurs sont obligatoires.');
         if (!a.email || !a.telephone) return alerte('Votre e-mail et votre téléphone sont obligatoires : c\'est par là que vous recevrez la confirmation et la convocation.');
         if (!b.email && !b.telephone) return alerte('Indiquez l\'e-mail ou le téléphone de votre partenaire, pour qu\'il/elle confirme sa participation.');
+        if (tournoi.homologue) {
+            if (!a.licence || !b.licence) return alerte('Tournoi homologué : le numéro de licence FFT des deux joueurs est obligatoire.');
+            if (!LICENCE.test(a.licence) || !LICENCE.test(b.licence)) return alerte('Numéro de licence FFT invalide : 7 chiffres, parfois suivis d\'une lettre (ex. 1234567 A).');
+            if (a.licence === b.licence) return alerte('Les deux numéros de licence sont identiques.');
+        }
         if (!caseAccord.checked) return alerte('Merci de cocher la case d\'accord sur l\'usage de vos coordonnées.');
 
         bouton.disabled = true;
@@ -281,7 +298,7 @@
             bouton.textContent = 'Inscrire notre paire';
             return alerte(res.error.message || 'L\'inscription n\'a pas pu être enregistrée.');
         }
-        ecrire(CLE_PROFIL, { prenom: a.prenom, nom: a.nom, email: a.email, telephone: a.telephone, fft: choix.j1 });
+        ecrire(CLE_PROFIL, { prenom: a.prenom, nom: a.nom, email: a.email, telephone: a.telephone, licence: a.licence || (lire(CLE_PROFIL) || {}).licence, fft: choix.j1 });
         // Le lien n'est renvoyé que pour un joueur nouveau ; sinon il part seulement par e-mail.
         var jeton = res.data.lien ? new URL(res.data.lien).searchParams.get('j') : null;
         if (jeton) ecrire(CLE_ESPACE, jeton);
