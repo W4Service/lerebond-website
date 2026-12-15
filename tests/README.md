@@ -23,6 +23,9 @@ cd tests && for f in test-*.js; do node "$f" || echo "ÉCHEC : $f"; done
   tournoi complet simulé, classement de 1 à 7, et saisie d'un joueur manquant au pointage.
 - `test-multi-chances-echelonne.js` — vue tableau d'un tableau à entrées échelonnées (6 / 5 / 4,
   P25 du 07/12/2026) : tours alignés en colonnes, finale et petite finale dans le bloc principal.
+- `test-14equipes-6ts-2p4.js` — 14 équipes, 6 TS exemptées + 2 poules de 4 : tournois complets simulés,
+  classement de 1 à 14, 3 matchs au moins par équipe.
+- `test-ts1-en-bas.js` — TS 1 toujours en bas du tableau et TS 2 toujours en haut, dans tous les formats.
 - `test-numeros-ts.js` — numéros TS1, TS2… de toutes les équipes, identiques dans l'admin,
   sur la télé, la page publique et l'impression.
 - `test-temps.js` — temps de repos réglementaire par format (1h30 / 1h / 30 min /

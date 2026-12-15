@@ -17,7 +17,7 @@ var f = function (n) { return new RegExp('\\n    function ' + n + '\\([\\s\\S]*?
 var eqs = [];
 for (var i = 0; i < 12; i++) eqs.push({ id: 'E' + i, nom: 'N' + i, points_j1: (i * 7) % 12, points_j2: 1 });
 var admin = new Function('equipes', 'var poules = [], currentTournoi = { mode_classement: "fft" };'
-    + 'function isConfig4ts2p3() { return false; } var isConfig4ts3p3 = isConfig4ts2p3, isConfig4ts2p4 = isConfig4ts2p3;'
+    + 'function isConfig4ts2p3() { return false; } var isConfig4ts3p3 = isConfig4ts2p3, isConfig4ts2p4 = isConfig4ts2p3, isConfig6ts2p4 = isConfig4ts2p3;'
     + 'function equipeAffichage(e) { return e.nom; }'
     + ['equipePoids', 'comparerForce', 'trierParForce', 'tetesDeSerie'].map(f).join('') + '\nreturn tetesDeSerie();')(eqs);
 C.numeroterTS(eqs, true);
