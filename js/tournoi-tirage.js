@@ -315,7 +315,7 @@
             var placesTS34 = melanger(candidates, rng);
             for (var k = 0; k < 2; k++) {
                 occuper(ordreTS34[k], placesTS34[k], 'ts_tirage',
-                        'TS ' + (3 + k) + ' — tirée au sort (moitié '
+                        'TS ' + (equipes.indexOf(ordreTS34[k]) + 1) + ' — tirée au sort (moitié '
                         + (placesTS34[k] < milieu ? 'haute' : 'basse') + ')');
             }
         }

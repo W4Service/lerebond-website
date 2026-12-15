@@ -145,6 +145,7 @@
         if (byBracket['places_7_8']) addSinglePair('places_7_8', 7, 8);
         if (byBracket['places_9_10']) addSinglePair('places_9_10', 9, 10);
         if (byBracket['places_11_12']) addSinglePair('places_11_12', 11, 12);
+        if (byBracket['places_13_14']) addSinglePair('places_13_14', 13, 14);
 
         // Matchs portant leur place en base (place_vainqueur) : le vainqueur
         // prend cette place, le perdant la suivante. Évite d'ajouter une ligne

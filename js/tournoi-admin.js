@@ -518,7 +518,7 @@
         // Formats à têtes de série exemptées ("4 TS + 2 poules de 3" et
         // "4 TS + 2 poules de 4") : les têtes de série sont exactement les
         // équipes hors poule, quel que soit leur poids saisi.
-        if (isConfig4ts2p3() || isConfig4ts3p3() || isConfig4ts2p4()) {
+        if (isConfig4ts2p3() || isConfig4ts3p3() || isConfig4ts2p4() || isConfig6ts2p4()) {
             var out4 = {};
             var autres = trierParForce(equipes.filter(function (e) { return e.poule_id && equipePoids(e) != null; }));
             tsHorsPoule().concat(autres).forEach(function (eq, i) {
@@ -1076,6 +1076,21 @@
                     finale: genererPhaseFinale4ts2p4
                 },
                 {
+                    id: 'maison_6ts_2p4',
+                    nom: '6 têtes de série + 2 poules de 4',
+                    detail: 'Les 6 TS entrent en quarts avec le 1er de chaque poule. TS 1 en bas du '
+                          + 'tableau, TS 2 en haut, TS 3 et 4 tirées au sort (une par moitié), puis '
+                          + 'TS 5, TS 6 et les deux 1ers de poule tirés au sort. Demies, finale et petite finale (places 1-4), consolation des '
+                          + 'perdants de quart (5-8). Les 2es jouent les places 9-10, les 3es '
+                          + '11-12, les 4es 13-14. Classement complet de 1 à 14, '
+                          + '15 matchs de phase finale.',
+                    homologable: false,
+                    requis: '2 poules de 4 + 6 équipes hors poule (14 équipes)',
+                    compo: { poules: [4, 4], horsPoule: 6 },
+                    applicable: isConfig6ts2p4,
+                    squelette: function () { return lancerTirageTableau(this, entrants6ts2p4(), poser6ts2p4); }
+                },
+                {
                     id: 'maison_2ts_3p4',
                     nom: '2 têtes de série + 3 poules de 4',
                     detail: 'Les 2 TS entrent en quarts avec les 2 premiers de chaque poule, '
@@ -1423,14 +1438,17 @@
     // Guide FFT III.4 : TS 1 et 2 d'office de part et d'autre du tableau,
     // puis tirage de TS 3 et 4, puis tirage du groupe suivant. Le déroulé
     // public suit ces trois temps, pour que le tirage soit vérifiable à l'œil.
-    async function lancerTirageTableau(format) {
-        if (guardReadOnly()) return;
-        if (tirageEnCours) { showToast('Un tirage est déjà en cours.', 'error'); return; }
-        if (!(await verifierColonnesTirage())) return;
+    // `entrants` et `creer` : pour un format à poules, les 8 entrants du tableau (une
+    // place « 1er de poule » porte un `libelle`) et la création de ses matchs.
+    // Renvoie false si rien n'a été créé.
+    async function lancerTirageTableau(format, entrants, creer) {
+        if (guardReadOnly()) return false;
+        if (tirageEnCours) { showToast('Un tirage est déjà en cours.', 'error'); return false; }
+        if (!(await verifierColonnesTirage())) return false;
 
         if (matchs.some(function (m) { return m.phase === 'finale'; })) {
             showToast('Le tableau existe déjà. Supprime-le avant de retirer au sort.', 'error');
-            return;
+            return false;
         }
 
         var homologue = !!(currentTournoi && currentTournoi.homologue);
@@ -1445,11 +1463,11 @@
         // TS, il ne décoche pas « homologué ».
         var nbTS = 4;
 
-        var tries = trierParForce(equipes);
+        var tries = entrants || trierParForce(equipes);
         var seed = Date.now() & 0x7fffffff;
-        var a7 = equipes.length === 7;
+        var a7 = tries.length === 7;
         var plan = TournoiTirage.preparerTirageTableau({
-            equipes: tries.map(function (e) { return { id: e.id, nom: equipeAvecTS(e) }; }),
+            equipes: tries.map(function (e) { return { id: e.id, nom: e.libelle || equipeAvecTS(e) }; }),
             taille: 8,
             nbTS: nbTS,
             seed: seed
@@ -1462,11 +1480,11 @@
             + (a7 ? ', contre une équipe repêchée' : '') + '\n'
             + '  2. TS 2 (' + (tries[1] ? equipeAffichage(tries[1]) : '?') + ') placée en haut du tableau\n'
             + '  3. Tirage au sort de TS 3 et TS 4\n'
-            + '  4. Tirage au sort des ' + (equipes.length - 4) + ' autres équipes\n'
+            + '  4. Tirage au sort des ' + (tries.length - 4) + ' autres équipes\n'
             + '\nLe tirage s\'affichera sur l\'écran TV.'
             + (homologue
                 ? '\nUne fois le tableau affiché, il ne devra plus être modifié.'
-                : ''))) return;
+                : ''))) return false;
 
         tirageEnCours = true;
         var suivi = panneauTirage();
@@ -1520,21 +1538,29 @@
             // Trace du tirage : graine + ordre de sortie, pour pouvoir le rejouer
             // et prouver qu'il n'a pas été forcé (chapitre I : tableau affiché
             // non modifiable).
-            await supa.from('tournois').update({
-                tirage_seed: seed,
-                tirage_at: new Date().toISOString(),
-                tirage_ordre: plan.etapes.map(function (e) {
-                    return { equipe_id: e.equipe, nom: e.nom, position: e.position, type: e.phase };
-                }),
-                updated_at: new Date().toISOString()
-            }).eq('id', currentTournoi.id);
+            var sorties = plan.etapes.map(function (e) {
+                return { equipe_id: e.equipe, nom: e.nom, position: e.position, type: e.phase };
+            });
+            var trace = { tirage_seed: seed, tirage_at: new Date().toISOString(), tirage_ordre: sorties };
+            if (creer) {
+                // Les poules ont pu être tirées au sort avant : on garde leur trace.
+                var avant = await supa.from('tournois').select('tirage_ordre').eq('id', currentTournoi.id).single();
+                if (avant.error) throw new Error(avant.error.message);
+                if ((avant.data.tirage_ordre || []).length) {
+                    trace = { tirage_ordre: avant.data.tirage_ordre.concat(sorties.map(function (x) {
+                        return Object.assign(x, { graine: seed });
+                    })) };
+                }
+            }
+            trace.updated_at = new Date().toISOString();
+            await supa.from('tournois').update(trace).eq('id', currentTournoi.id);
 
             // Du haut (position 0) vers le bas (position 7) du tableau.
             var ordre8 = new Array(8);
             Object.keys(plan.positions).forEach(function (id) {
                 ordre8[plan.positions[id]] = id;
             });
-            await (a7 ? genererTableau7(ordre8) : genererTableau8(ordre8));
+            await (creer ? creer(ordre8) : a7 ? genererTableau7(ordre8) : genererTableau8(ordre8));
 
             await publierEtatTirage({ phase: 'fini', tableau: instantaneTableau(null) });
             await pause(6000);
@@ -1543,10 +1569,12 @@
             await loadDetails();
             render();
             showToast('Tirage terminé, tableau créé (graine ' + seed + ')', 'ok');
+            return true;
         } catch (err) {
             console.error('[tirage tableau]', err);
             showToast('Tirage interrompu : ' + (err.message || err), 'error');
             await publierEtatTirage(null).catch(function () {});
+            return false;
         } finally {
             tirageEnCours = false;
             suivi.fermer();
@@ -1974,7 +2002,10 @@
             var choix = new Array(16);
             // Proposition de départ : les meilleures paires aux positions 13-16
             // (entrée en quarts), donc exemptées des premiers tours. Le JA ajuste.
-            tries.slice().reverse().forEach(function (e, i) { if (i < 16) choix[i] = e.id; });
+            // TS 1 tout en bas (16), TS 2 dans le premier quart (13) : finale seulement.
+            var ordre16 = tries.slice().reverse();
+            var ts2 = ordre16[14]; ordre16[14] = ordre16[12]; ordre16[12] = ts2;
+            ordre16.forEach(function (e, i) { if (i < 16) choix[i] = e.id; });
 
             var overlay = el('div', { class: 'format-picker-overlay' });
             var box = el('div', { class: 'format-picker' });
@@ -2824,23 +2855,33 @@
     //   - le 1er et le 2e d'une même poule sont placés dans des moitiés opposées,
     //     pour qu'ils ne se recroisent qu'en finale.
     //
-    // D'où les quarts (haut de tableau puis bas) :
-    //   Q1  TS1      vs  2e Poule B      \  demi 1
-    //   Q2  TS4      vs  1er Poule A     /
-    //   Q3  TS3      vs  1er Poule B     \  demi 2
-    //   Q4  TS2      vs  2e Poule A      /
-    // TS1 et TS2 sont donc bien aux deux bouts, et 1er/2e d'une même poule séparés.
+    // D'où les quarts (haut de tableau puis bas), TS 2 en haut et TS 1 en bas (FFT III.4) :
+    //   Q1  TS2          vs  2e Poule A   \  demi 1
+    //   Q2  TS3          vs  1er Poule B  /
+    //   Q3  TS4          vs  1er Poule A  \  demi 2
+    //   Q4  2e Poule B   vs  TS1          /
+    // 1er et 2e d'une même poule sont séparés.
     var QUARTS_4TS_2P3 = [
-        { ts: 1, poule: 'B', rang: 2 },
-        { ts: 4, poule: 'A', rang: 1 },
+        { ts: 2, poule: 'A', rang: 2 },
         { ts: 3, poule: 'B', rang: 1 },
-        { ts: 2, poule: 'A', rang: 2 }
+        { ts: 4, poule: 'A', rang: 1 },
+        { ts: 1, poule: 'B', rang: 2 }
     ];
+
+    // TS 1 toujours sur la dernière ligne du tableau : on échange les deux côtés
+    // du dernier quart, que les formats ci-dessous construisent TS d'abord.
+    function ts1EnBas(quarts) {
+        var m = quarts[quarts.length - 1], inverse = {};
+        Object.keys(m).forEach(function (k) {
+            inverse[k.replace(/^equipe_([ab])_/, function (_, c) { return 'equipe_' + (c === 'a' ? 'b' : 'a') + '_'; })] = m[k];
+        });
+        return quarts.slice(0, -1).concat([inverse]);
+    }
 
     // Construit les 4 quarts. resolveQualifie(pouleIdx, rang) renvoie soit un id
     // d'équipe, soit null (placeholder non encore résolu).
     function buildQuarts4ts2p3(ts, poulesOrdonnees, avecPlaceholders, pickT) {
-        return QUARTS_4TS_2P3.map(function (q, i) {
+        return ts1EnBas(QUARTS_4TS_2P3.map(function (q, i) {
             var poule = poulesOrdonnees[q.poule === 'A' ? 0 : 1];
             var m = {
                 tournoi_id: currentTournoi.id, phase: 'finale', bracket: 'principal',
@@ -2857,7 +2898,7 @@
                 m.equipe_b_id = c[q.rang - 1] ? c[q.rang - 1].id : null;
             }
             return m;
-        });
+        }));
     }
 
     // Match des places 9-10 : les 3es des 2 poules de 3.
@@ -2941,20 +2982,20 @@
     // du tableau, le qualifié le plus faible (meilleur 2e) contre TS1, les 1ers
     // contre TS4, TS3 et TS2 :
     //
-    //   Q1  TS1  vs  meilleur 2e  \  demi 1
-    //   Q2  TS4  vs  1er A        /
-    //   Q3  TS3  vs  1er B        \  demi 2
-    //   Q4  TS2  vs  1er C        /
+    //   Q1  TS2          vs  1er C  \  demi 1
+    //   Q2  TS3          vs  1er B  /
+    //   Q3  TS4          vs  1er A  \  demi 2
+    //   Q4  meilleur 2e  vs  TS1    /
     //
     // Places 1-4 et consolation 5-8 : créées par genererTourSuivant() comme pour
     // le format à 2 poules. Places 9-10 : les 2 autres 2es. Places 11-13 :
     // triangulaire des 3es. Tout est posé en placeholders, que propagateRangPoule
     // résout au fil des résultats de poule.
     var QUARTS_4TS_3P3 = [
-        { ts: 1, src: 'meilleur_2e' },
-        { ts: 4, poule: 0 },
+        { ts: 2, poule: 2 },
         { ts: 3, poule: 1 },
-        { ts: 2, poule: 2 }
+        { ts: 4, poule: 0 },
+        { ts: 1, src: 'meilleur_2e' }
     ];
 
     async function genererSquelette4ts3p3() {
@@ -2979,12 +3020,12 @@
             m['equipe_' + side + '_source_ordre'] = rang == null ? null : rang;
             return m;
         };
-        var newMatchs = QUARTS_4TS_3P3.map(function (q, i) {
+        var newMatchs = ts1EnBas(QUARTS_4TS_3P3.map(function (q, i) {
             var m = base('principal', i, i);
             m.equipe_a_id = ts[q.ts - 1] ? ts[q.ts - 1].id : null;
             if (q.src === 'meilleur_2e') return src(m, 'b', 'meilleur_2e', null, null);
             return src(m, 'b', 'rang_poule', poulesOrdonnees[q.poule].id, 1);
-        });
+        }));
         // places 9-10 : les 2 autres 2es
         newMatchs.push(src(src(base('places_9_10', 0, 4), 'a', 'autres_2es', null, 1), 'b', 'autres_2es', null, 2));
         // places 11-13 : triangulaire des 3es (A-B, A-C, B-C)
@@ -3012,10 +3053,10 @@
     // les poules pour qu'un 1er et un 2e de la même poule ne se recroisent pas
     // dès les quarts :
     //
-    //   Q1  TS1  vs  2e B   \  demi 1
-    //   Q2  TS4  vs  1er A  /
-    //   Q3  TS3  vs  1er B  \  demi 2
-    //   Q4  TS2  vs  2e A   /
+    //   Q1  TS2   vs  2e A   \  demi 1
+    //   Q2  TS3   vs  1er B  /
+    //   Q3  TS4   vs  1er A  \  demi 2
+    //   Q4  2e B  vs  TS1    /
     //
     // Places 1-4  : demies, finale, petite finale.
     // Places 5-8  : consolation des 4 perdants de quart (bracket consolation_5_8).
@@ -3027,10 +3068,10 @@
     // demies et les 2 matchs de consolation, les demies la finale et la petite
     // finale. Seuls les quarts et les 2 matchs de classement sont posés ici.
     var QUARTS_4TS_2P4 = [
-        { ts: 1, poule: 'B', rang: 2 },
-        { ts: 4, poule: 'A', rang: 1 },
+        { ts: 2, poule: 'A', rang: 2 },
         { ts: 3, poule: 'B', rang: 1 },
-        { ts: 2, poule: 'A', rang: 2 }
+        { ts: 4, poule: 'A', rang: 1 },
+        { ts: 1, poule: 'B', rang: 2 }
     ];
 
     // Bas de tableau : un match par rang, chacun contre son homologue.
@@ -3044,7 +3085,7 @@
     // Construit les 4 quarts. Les TS sont connues dès le départ ; les qualifiés
     // sont des placeholders rang_poule tant que les poules ne sont pas finies.
     function buildQuarts4ts2p4(ts, poulesOrdonnees, avecPlaceholders, pickT) {
-        return QUARTS_4TS_2P4.map(function (q, i) {
+        return ts1EnBas(QUARTS_4TS_2P4.map(function (q, i) {
             var poule = poulesOrdonnees[q.poule === 'A' ? 0 : 1];
             var m = {
                 tournoi_id: currentTournoi.id, phase: 'finale', bracket: 'principal',
@@ -3061,7 +3102,7 @@
                 m.equipe_b_id = c[q.rang - 1] ? c[q.rang - 1].id : null;
             }
             return m;
-        });
+        }));
     }
 
     // Matchs de classement du bas de tableau : 3e A contre 3e B (places 9-10),
@@ -3138,6 +3179,67 @@
         showToast('Phase finale (4 TS + 2 poules de 4) générée : 6 matchs', 'ok');
     }
 
+    // ===== Format "6 TS + 2 poules de 4" (14 équipes) =====
+    //
+    // Quarts : les 6 TS et les deux 1ers de poule, placés par lancerTirageTableau()
+    // (TS 1 en bas, TS 2 en haut, tirage des TS 3 et 4, puis des 4 autres). Le tirage
+    // peut se faire avant la fin des poules : « 1er Poule A » est une place, que
+    // propagateRangPoule() remplit. Demies, finales et consolation 5-8 : créées par
+    // genererTourSuivant(). 2es, 3es et 4es de poule : places 9-10, 11-12, 13-14.
+    var BAS_6TS_2P4 = [
+        { bracket: 'places_9_10', rang: 2 },
+        { bracket: 'places_11_12', rang: 3 },
+        { bracket: 'places_13_14', rang: 4 }
+    ];
+
+    // Les 8 entrants du tableau, de la TS 1 au 1er de la poule B.
+    function entrants6ts2p4() {
+        return tsHorsPoule().concat(
+            poules.slice().sort(function (a, b) { return a.ordre - b.ordre; }).map(function (p) {
+                return { id: '1er:' + p.id, libelle: '1er ' + p.nom, poule_id: p.id };
+            }));
+    }
+
+    // `ordre8` = id des entrants, du haut vers le bas du tableau.
+    async function poser6ts2p4(ordre8) {
+        var parId = {};
+        entrants6ts2p4().forEach(function (e) { parId[e.id] = e; });
+        var P = poules.slice().sort(function (a, b) { return a.ordre - b.ordre; });
+        var nbT = currentTournoi.nb_terrains || 1;
+        var base = function (bracket, ordre, terrainIdx) {
+            return {
+                tournoi_id: currentTournoi.id, phase: 'finale', bracket: bracket,
+                status: 'en_attente', ordre: ordre, terrain: (terrainIdx % nbT) + 1,
+                equipe_a_id: null, equipe_b_id: null
+            };
+        };
+        var rangPoule = function (m, side, pouleId, rang) {
+            m['equipe_' + side + '_source_type'] = 'rang_poule';
+            m['equipe_' + side + '_source_poule_id'] = pouleId;
+            m['equipe_' + side + '_source_ordre'] = rang;
+        };
+        var newMatchs = [0, 1, 2, 3].map(function (q) {
+            var m = base('principal', q, q);
+            ['a', 'b'].forEach(function (side, i) {
+                var e = parId[ordre8[q * 2 + i]];
+                if (e.libelle) rangPoule(m, side, e.poule_id, 1);
+                else m['equipe_' + side + '_id'] = e.id;
+            });
+            return m;
+        });
+        BAS_6TS_2P4.forEach(function (d, i) {
+            var m = base(d.bracket, 0, 4 + i);
+            rangPoule(m, 'a', P[0].id, d.rang);
+            rangPoule(m, 'b', P[1].id, d.rang);
+            newMatchs.push(m);
+        });
+
+        var res = await supa.from('matchs').insert(newMatchs).select();
+        if (res.error) throw new Error('création du tableau : ' + res.error.message);
+        matchs = matchs.concat(res.data);
+        await propagateRangPoule();
+    }
+
     // Format 14 équipes : 2 TS exemptées + 3 poules de 4.
     //
     // Tableau des quarts. TS1 et TS2 sont placées aux deux extrémités, pour qu'elles
@@ -3145,31 +3247,31 @@
     // occupent les cases restantes, tirés au sort — en évitant qu'un 1er et un 2e de
     // la même poule se recroisent dès les quarts.
     //
-    //   Q1  TS1          vs  qualifié   \  demi 1
+    //   Q1  TS2          vs  qualifié   \  demi 1
     //   Q2  qualifié     vs  qualifié   /
     //   Q3  qualifié     vs  qualifié   \  demi 2
-    //   Q4  TS2          vs  qualifié   /
+    //   Q4  qualifié     vs  TS1         /
     //
     // Places 1-4 : demies, finale, petite finale.
     // Places 5-8 : consolation des 4 perdants de quart.
     // Places 9-14 : les 3es et 4es de poule, en triangulaires ou en matchs simples.
     var QUARTS_2TS_3P4 = [
-        { ts: 1, slot: 'a' },   // Q1 : TS1 contre un qualifié
+        { ts: 2, slot: 'a' },   // Q1 : TS2 contre un qualifié
         { ts: null, slot: null },
         { ts: null, slot: null },
-        { ts: 2, slot: 'a' }    // Q4 : TS2 contre un qualifié
+        { ts: 1, slot: 'b' }    // Q4 : TS1 contre un qualifié
     ];
 
     // Répartit les 6 qualifiés dans les cases libres du tableau, sans opposer deux
     // équipes issues de la même poule dès les quarts. Le tirage est déterministe :
     // la graine permet de le rejouer.
     function placerQualifies(qualifies, seed) {
-        // Cases à pourvoir : Q1-b, Q2-a, Q2-b, Q3-a, Q3-b, Q4-b
+        // Cases à pourvoir : Q1-b, Q2-a, Q2-b, Q3-a, Q3-b, Q4-a
         var cases = [
             { quart: 0, side: 'b' },
             { quart: 1, side: 'a' }, { quart: 1, side: 'b' },
             { quart: 2, side: 'a' }, { quart: 2, side: 'b' },
-            { quart: 3, side: 'b' }
+            { quart: 3, side: 'a' }
         ];
         var rng = TournoiTirage.makeRng(seed);
 
@@ -3193,10 +3295,10 @@
     function buildQuarts2ts3p4(ts, qualifies, pickT, seed) {
         var place = placerQualifies(qualifies, seed);
         var quarts = [
-            { a: ts[0], b: place.ordre[0] },
+            { a: ts[1], b: place.ordre[0] },
             { a: place.ordre[1], b: place.ordre[2] },
             { a: place.ordre[3], b: place.ordre[4] },
-            { a: ts[1], b: place.ordre[5] }
+            { a: place.ordre[5], b: ts[0] }
         ];
         return quarts.map(function (q, i) {
             return {
@@ -4458,6 +4560,17 @@
         return equipes.filter(function (e) { return !e.poule_id; }).length === 4;
     }
 
+    // Config "6 TS + 2 poules de 4" (14 équipes) : 6 têtes de série hors poule,
+    // 8 équipes en 2 poules de 4. Seuls les 1ers de poule rejoignent les quarts.
+    function isConfig6ts2p4() {
+        if (poules.length !== 2) return false;
+        var tailles = poules.map(function (p) {
+            return equipes.filter(function (e) { return e.poule_id === p.id; }).length;
+        });
+        if (!tailles.every(function (n) { return n === 4; })) return false;
+        return equipes.filter(function (e) { return !e.poule_id; }).length === 6;
+    }
+
     // Les 4 têtes de série d'un tournoi "4 TS + 2 poules de 3" : les équipes hors
     // poule, de la plus forte à la plus faible. TS1 = la mieux classée.
     function tsHorsPoule() {
@@ -4679,7 +4792,7 @@
         // Un format sans générateur "équipes réelles" pose son squelette : les poules
         // étant terminées, propagateRangPoule résout tous les placeholders aussitôt.
         if (format.finale) return await format.finale();
-        await format.squelette();
+        if (await format.squelette() === false) return;
         await updateTournoi({ phase: 'finale' });
         render();
         showToast('Phase finale générée : ' + format.nom, 'ok');
@@ -4781,7 +4894,7 @@
             // 6 matchs = 4 quarts + 2 demies : le dernier round est les 2 demies.
             // Vrai pour le tableau direct de 8 comme pour les formats à têtes de
             // série exemptées, dont le bracket principal démarre aux quarts.
-            var sixEstDemies = isConfigTableau8() || isConfig4ts2p4() || isConfig4ts2p3() || isConfig4ts3p3() || isConfig2ts3p4();
+            var sixEstDemies = isConfigTableau8() || isConfig4ts2p4() || isConfig4ts2p3() || isConfig4ts3p3() || isConfig2ts3p4() || isConfig6ts2p4();
             var nbMatchsRoundCourant = bracketMatchs.length === 2 ? 2
                 : (bracketMatchs.length === 4 ? 4
                 : (bracketMatchs.length === 6 && sixEstDemies ? 2 : null));
@@ -4816,9 +4929,9 @@
                     equipe_a_id: loser0,
                     equipe_b_id: loser1
                 });
-            } else if (lastRound.length === 4 && isConfig2ts3p4()) {
-                // Format 14 équipes : les quarts sont rangés par moitié de tableau
-                // (Q1+Q2 en haut avec TS1, Q3+Q4 en bas avec TS2), d'où des demies
+            } else if (lastRound.length === 4 && (isConfig2ts3p4() || isConfig6ts2p4())) {
+                // Formats 14 équipes : les quarts sont rangés par moitié de tableau
+                // (Q1+Q2 en haut avec TS2, Q3+Q4 en bas avec TS1), d'où des demies
                 // Q1/Q2 et Q3/Q4 — TS1 et TS2 ne peuvent se croiser qu'en finale.
                 nextMatchs.push({
                     phase: 'finale', bracket: bracket,
@@ -4854,7 +4967,7 @@
                 });
             } else if (lastRound.length === 4 && isConfig4ts2p4()) {
                 // Format 12 équipes : quarts rangés par moitié de tableau
-                // (Q1+Q2 avec TS1, Q3+Q4 avec TS2), donc demies Q1/Q2 et Q3/Q4.
+                // (Q1+Q2 avec TS2, Q3+Q4 avec TS1), donc demies Q1/Q2 et Q3/Q4.
                 nextMatchs.push({
                     phase: 'finale', bracket: bracket,
                     tournoi_id: currentTournoi.id, status: 'en_attente',
@@ -5144,9 +5257,9 @@
             return b.length >= 8 && b.every(function (m) { return m.status === 'termine' && m.vainqueur_id; });
         }
 
-        // Format 14 équipes : principal = 8 matchs
+        // Formats 14 équipes : principal = 8 matchs
         // (4 quarts + 2 demies + finale + petite finale).
-        if (bracket === 'principal' && isConfig2ts3p4()) {
+        if (bracket === 'principal' && (isConfig2ts3p4() || isConfig6ts2p4())) {
             return b.length >= 8 && b.every(function (m) { return m.status === 'termine' && m.vainqueur_id; });
         }
 
