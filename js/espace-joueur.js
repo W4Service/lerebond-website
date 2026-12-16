@@ -26,15 +26,47 @@
     function dateLongue(iso) { return new Date(iso + 'T00:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); }
     function nombre(n) { return n == null ? '–' : Number(n).toLocaleString('fr-FR'); }
 
-    function init() {
+    var connexionFaite = false;
+
+    async function init() {
         var q = new URLSearchParams(location.search);
-        jeton = q.get('j') || lire();
-        if (q.get('j')) {
-            ecrire(q.get('j'));
-            // Le lien n'a plus besoin d'apparaître dans l'adresse (copie, partage d'écran).
+        var jLien = q.get('j');
+        if (jLien) {
+            // Ancien lien personnel ?j= (repli navigation privée où il n'a pas été rangé).
+            ecrire(jLien);
             history.replaceState(null, '', location.pathname);
+            jeton = jLien;
+            return charger();
         }
-        if (!jeton || !supa) return afficherAccueil();
+        if (!supa) return afficherAccueil();
+
+        // Lien personnel déjà rangé (?j=) ou visite précédente par jeton.
+        var jMem = lire();
+        if (jMem) { jeton = jMem; return charger(); }
+
+        // Connexion par lien magique (Supabase Auth).
+        supa.auth.onAuthStateChange(function (ev, s) {
+            if (ev === 'SIGNED_IN' && s) connecterAvecSession();
+        });
+        var sess = (await supa.auth.getSession()).data.session;
+        if (sess) return connecterAvecSession();
+
+        // Retour du lien magique en cours de traitement : on laisse « Chargement… »
+        // jusqu'à l'événement SIGNED_IN, pour ne pas faire clignoter le formulaire.
+        if (location.hash.indexOf('access_token') >= 0) return;
+        afficherAccueil();
+    }
+
+    // Session ouverte -> jeton du joueur relié à l'e-mail connecté.
+    async function connecterAvecSession() {
+        if (connexionFaite) return;
+        connexionFaite = true;
+        var r = await supa.rpc('mon_jeton');
+        if (r.error || !r.data) {
+            connexionFaite = false;
+            return afficherAccueil('Votre adresse n\'est pas encore reliée à un joueur du club. Si vous avez un ancien lien personnel, ouvrez-le une fois pour faire le lien.');
+        }
+        jeton = r.data;
         charger();
     }
 
@@ -69,20 +101,25 @@
         var zone = $('ej-contenu');
         zone.innerHTML = '';
         var carte = el('div', 'ej-carte ej-accueil');
-        carte.appendChild(el('h2', null, 'Accéder à mon espace'));
+        carte.appendChild(el('h2', null, 'Me connecter'));
         if (message) carte.appendChild(el('p', 'ej-alerte', message));
-        carte.appendChild(el('p', null, 'Votre espace joueur s\'ouvre avec le lien personnel reçu lors de votre inscription à un tournoi. Vous l\'avez perdu ? Indiquez votre e-mail, on vous le renvoie.'));
+        carte.appendChild(el('p', null, 'Entrez votre e-mail : on vous envoie un lien de connexion. Cliquez dessus et vous êtes connecté, sans mot de passe à retenir.'));
         var form = el('form', 'ej-lien');
         var input = el('input', 'ins-input'); input.type = 'email'; input.required = true;
         input.placeholder = 'adresse@exemple.fr'; input.autocomplete = 'email';
-        var bouton = el('button', 'btn btn--primary', 'Recevoir mon lien'); bouton.type = 'submit';
+        var bouton = el('button', 'btn btn--primary', 'Recevoir mon lien de connexion'); bouton.type = 'submit';
         form.appendChild(input); form.appendChild(bouton);
         var retour = el('p', 'ej-note');
         form.addEventListener('submit', async function (e) {
             e.preventDefault();
             bouton.disabled = true;
-            await supa.rpc('envoyer_mon_lien', { p_email: input.value });
-            retour.textContent = 'Si cette adresse correspond à un joueur inscrit, le lien vient de lui être envoyé (pensez à vérifier les indésirables).';
+            var res = await supa.auth.signInWithOtp({
+                email: input.value,
+                options: { emailRedirectTo: location.origin + location.pathname }
+            });
+            retour.textContent = res.error
+                ? 'Envoi impossible pour le moment. Réessayez dans quelques minutes.'
+                : 'Lien de connexion envoyé à ' + input.value + '. Ouvrez-le depuis cet appareil (pensez aux indésirables).';
             bouton.disabled = false;
         });
         carte.appendChild(form);
@@ -111,7 +148,7 @@
         zone.appendChild(blocSimulateur());
         var sortir = el('button', 'ej-sortir', 'Se déconnecter de cet appareil');
         sortir.type = 'button';
-        sortir.addEventListener('click', function () { ecrire(null); jeton = null; afficherAccueil(); });
+        sortir.addEventListener('click', async function () { await supa.auth.signOut(); ecrire(null); jeton = null; connexionFaite = false; afficherAccueil(); });
         zone.appendChild(sortir);
     }
 
