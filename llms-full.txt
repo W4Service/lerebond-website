@@ -99,7 +99,7 @@ Moyens de paiement : carte bancaire, espèces, crédits, paiement en ligne.
 ## 8. Bar-restaurant
 
 - Ouvert à tous, sans réserver de terrain ; 40 couverts
-- Cuisine : pizzas maison (Margherita, Pepperoni, Calzone, 4 Fromages, Américaine, Parma, Chèvre Miel), pâtes fraîches et sauces maison, paninis, croque-monsieur, tenders, frites maison, planche Tex-Mex, desserts (gaufres, glaces artisanales)
+- Cuisine : pizzas maison (Margherita, Pepperoni, Calzone, 4 Fromages, Américaine, Parma, Reine, Chèvre Miel), pâtes fraîches et sauces maison, paninis, croque-monsieur, tenders, frites maison, planche Tex-Mex, desserts (gaufres, glaces artisanales)
 - Bar : bières pression (dont la blonde Le Rebond), cocktails et mocktails, vins, softs, cafés
 - Carte complète et prix : https://le-rebond.fr/menu/
 - Page : https://le-rebond.fr/bar-restaurant/

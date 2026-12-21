@@ -31,6 +31,7 @@ PAGES = [
         ligne("4 Fromages", "12 €", "Mozzarella, chèvre, roquefort, parmesan"),
         ligne("Américaine", "12 €", "Sauce tomate, mozzarella, viande hachée, cheddar, œuf"),
         ligne("Parma", "12 €", "Sauce tomate, mozzarella, jambon de pays, stracciatella"),
+        ligne("Reine", "12 €", "Sauce tomate, mozzarella, champignons, jambon de Paris"),
         ligne("Chèvre Miel", "13 €", "Mozzarella, chèvre, miel, cerneaux de noix"),
         ("h2", "Pâtes Fraîches & Sauces Maison"),
         ("note", "Au choix : Fusilli, Penne, Tagliatelle ou Gnocchi"),
