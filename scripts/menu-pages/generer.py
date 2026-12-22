@@ -35,7 +35,7 @@ PAGES = [
         ligne("Chèvre Miel", "13 €", "Mozzarella, chèvre, miel, cerneaux de noix"),
         ("h2", "Pâtes Fraîches & Sauces Maison"),
         ("note", "Au choix : Fusilli, Penne, Tagliatelle ou Gnocchi"),
-        ligne("Bolognaise", "9,50 €"),
+        ligne("Chorizo", "9,50 €"),
         ligne("Carbonara", "9,50 €"),
         ligne("Saumon fumé", "9,50 €"),
         ligne("Sauce du moment", "9,50 €"),
