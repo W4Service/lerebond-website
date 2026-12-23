@@ -14,11 +14,50 @@
     background: linear-gradient(160deg, #8a1030, #680920 45%, #2a030c);
   }
   #msg small { display: block; font-size: 24px; font-weight: 400; opacity: .7; margin-top: 12px; }
+
+  /* Bandeau promo en bas de l'écran (contenus listés dans config.json › promo). Scène 1920×160 mise à l'échelle. */
+  @font-face { font-family: 'Kanit'; font-weight: 900; src: url(../fonts/Kanit-Black.woff2) format('woff2'); }
+  @font-face { font-family: 'Kanit'; font-weight: 500; src: url(../fonts/Kanit-Medium.woff2) format('woff2'); }
+  #promo { position: fixed; left: 0; bottom: 0; width: 100%; display: none; overflow: hidden; background: #2a030c; }
+  #promo .scene {
+    position: absolute; left: 0; bottom: 0; width: 1920px; height: 160px; box-sizing: border-box; transform-origin: left bottom;
+    background: linear-gradient(100deg, #8a1030 0%, #680920 50%, #2a030c 100%); border-top: 5px solid #f4c941;
+    font-family: 'Kanit', system-ui, sans-serif; color: #f4f0e6; display: flex; align-items: center; padding: 0 70px 0 230px;
+  }
+  #promo .balle {
+    position: absolute; left: 40px; top: 12px; width: 140px; height: 140px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #ffe27a, #f4c941 55%, #c99a1c); box-shadow: 0 10px 30px rgba(0,0,0,.4);
+  }
+  #promo .fantome {
+    position: absolute; right: 360px; top: -38px; font-weight: 900; font-size: 210px; line-height: 1; letter-spacing: -3px;
+    color: transparent; -webkit-text-stroke: 2px rgba(244,240,230,.08); white-space: nowrap;
+  }
+  #promo .titre { position: relative; flex: none; }
+  #promo .sur { font-weight: 500; font-size: 22px; letter-spacing: .5em; text-transform: uppercase; color: #f4c941; }
+  #promo .nom { font-weight: 900; font-size: 76px; line-height: .95; text-transform: uppercase; white-space: nowrap; }
+  #promo .prix { position: relative; display: flex; margin-left: 70px; }
+  #promo .carte {
+    display: flex; align-items: baseline; margin-right: 26px; padding: 10px 34px 14px; border-radius: 18px;
+    background: #f4c941; color: #2a030c; box-shadow: 0 10px 30px rgba(0,0,0,.35); white-space: nowrap;
+  }
+  #promo .carte span { font-weight: 500; font-size: 30px; margin-right: 18px; }
+  #promo .carte b { font-weight: 900; font-size: 72px; line-height: 1; }
+  #promo .logo { position: relative; margin-left: auto; height: 96px; }
 </style>
 </head>
 <body>
 <iframe id="cadre" allow="autoplay; fullscreen"></iframe>
 <div id="msg"></div>
+<div id="promo"><div class="scene">
+  <div class="balle"></div>
+  <div class="fantome">PROMO</div>
+  <div class="titre"><div class="sur">Au bar · en ce moment</div><div class="nom">Punch &amp; Cidre</div></div>
+  <div class="prix">
+    <div class="carte"><span>25 cl</span><b>4 €</b></div>
+    <div class="carte"><span>50 cl</span><b>7,50 €</b></div>
+  </div>
+  <img class="logo" src="../img/signature-1.svg" alt="Le Rebond">
+</div></div>
 <script src="../js/resa-config.min.js"></script>
 <script>
 /*
@@ -41,8 +80,19 @@
   var cadre = document.getElementById('cadre');
   var msg = document.getElementById('msg');
   var courant = null, rev = null, jour = new Date().getDate();
+  var promo = document.getElementById('promo'), PROMO = [], promoOn = false;
 
-  function message(html) { msg.innerHTML = html; msg.style.display = 'flex'; cadre.removeAttribute('src'); courant = null; }
+  // Bandeau de 160 px (sur 1080) en bas ; la page du dessus rétrécit au lieu d'être masquée.
+  function placer() {
+    var w = innerWidth, h = innerHeight, s = w / 1920, bh = promoOn ? Math.round(160 * s) : 0;
+    promo.style.display = promoOn ? 'block' : 'none';
+    promo.style.height = bh + 'px';
+    promo.querySelector('.scene').style.transform = 'scale(' + s + ')';
+    cadre.style.height = (h - bh) + 'px';
+  }
+  addEventListener('resize', placer);
+
+  function message(html) { promoOn = false; placer(); msg.innerHTML = html; msg.style.display = 'flex'; cadre.removeAttribute('src'); courant = null; }
 
   function maj() {
     fetch('config.json?t=' + Date.now(), { cache: 'no-store' })
@@ -51,6 +101,7 @@
         // Nouvelle version du lecteur publiée : on recharge tout.
         if (rev !== null && cfg.rev !== rev) { location.reload(); return; }
         rev = cfg.rev;
+        PROMO = cfg.promo || [];
         var e = cfg.ecrans && cfg.ecrans[ECRAN];
         if (FORCE) return afficher({ contenu: FORCE });
         // Choix fait dans le pilotage : prioritaire sur config.json
@@ -70,6 +121,7 @@
 
   function afficher(e) {
     if (!e) { message('Écran « ' + (ECRAN || '?') + ' » non configuré<small>Le Rebond TV</small>'); return; }
+    promoOn = PROMO.indexOf(e.contenu) >= 0; placer();
     var cible = CONTENUS[e.contenu] || e.contenu;
     if (e.options) cible += (cible.indexOf('?') < 0 ? '?' : '&') + e.options;
     // Version dans l'adresse : un changement de rev passe outre le cache des télés
