@@ -117,6 +117,7 @@ PAGES = [
             ("IPA", None, ["4,50 €", "8 €"]),
             ("Rouge", None, ["4 €", "7,50 €"]),
             ("Triple", None, ["4,50 €", "8 €"]),
+            ("Cidre", None, ["4 €", "7,50 €"]),
         ]),
         ("h2", "Girafes & Bouteilles"),
         ligne("Le Rebond Blonde (girafe)", "30 €"),

@@ -22,7 +22,7 @@
   #promo .scene {
     position: absolute; left: 0; bottom: 0; width: 1920px; height: 160px; box-sizing: border-box; transform-origin: left bottom;
     background: linear-gradient(100deg, #8a1030 0%, #680920 50%, #2a030c 100%); border-top: 5px solid #f4c941;
-    font-family: 'Kanit', system-ui, sans-serif; color: #f4f0e6; display: flex; align-items: center; padding: 0 70px 0 230px;
+    font-family: 'Kanit', system-ui, sans-serif; color: #f4f0e6; display: flex; align-items: center; padding: 0 50px 0 230px;
   }
   #promo .balle {
     position: absolute; left: 40px; top: 12px; width: 140px; height: 140px; border-radius: 50%;
@@ -35,14 +35,19 @@
   #promo .titre { position: relative; flex: none; }
   #promo .sur { font-weight: 500; font-size: 22px; letter-spacing: .5em; text-transform: uppercase; color: #f4c941; }
   #promo .nom { font-weight: 900; font-size: 76px; line-height: .95; text-transform: uppercase; white-space: nowrap; }
-  #promo .prix { position: relative; display: flex; margin-left: 70px; }
+  #promo .prix { position: relative; display: flex; margin-left: 44px; }
   #promo .carte {
-    display: flex; align-items: baseline; margin-right: 26px; padding: 10px 34px 14px; border-radius: 18px;
+    display: flex; align-items: baseline; margin-right: 18px; padding: 10px 26px 14px; border-radius: 18px;
     background: #f4c941; color: #2a030c; box-shadow: 0 10px 30px rgba(0,0,0,.35); white-space: nowrap;
   }
   #promo .carte span { font-weight: 500; font-size: 30px; margin-right: 18px; }
   #promo .carte b { font-weight: 900; font-size: 72px; line-height: 1; }
-  #promo .logo { position: relative; margin-left: auto; height: 96px; }
+  #promo .cesoir { position: relative; margin-left: 8px; margin-right: 24px; padding: 12px 22px 14px; border: 3px solid #f4c941; border-radius: 18px; white-space: nowrap; }
+  #promo .cesoir .sur { font-size: 18px; letter-spacing: .4em; }
+  #promo .nom2 { font-weight: 900; font-size: 50px; line-height: 1; text-transform: uppercase; }
+  #promo .nom2 span { font-weight: 500; font-size: 26px; text-transform: none; margin: 0 10px; }
+  #promo .nom2 b { color: #f4c941; }
+  #promo .logo { position: relative; margin-left: auto; height: 78px; }
 </style>
 </head>
 <body>
@@ -50,12 +55,14 @@
 <div id="msg"></div>
 <div id="promo"><div class="scene">
   <div class="balle"></div>
-  <div class="fantome">PROMO</div>
-  <div class="titre"><div class="sur">Au bar · en ce moment</div><div class="nom">Punch &amp; Cidre</div></div>
+  <div class="fantome">CIDRE</div>
+  <div class="titre"><div class="sur">Nouveau au bar</div><div class="nom">Cidre</div></div>
   <div class="prix">
     <div class="carte"><span>25 cl</span><b>4 €</b></div>
     <div class="carte"><span>50 cl</span><b>7,50 €</b></div>
   </div>
+  <!-- Punch : soirée du 23/12 seulement, disparaît seul à la date de data-fin -->
+  <div class="cesoir" data-fin="2026-12-24T06:00:00"><div class="sur">Ce soir seulement</div><div class="nom2">Punch <span>25 cl</span> <b>4 €</b></div></div>
   <img class="logo" src="../img/signature-1.svg" alt="Le Rebond">
 </div></div>
 <script src="../js/resa-config.min.js"></script>
@@ -86,6 +93,8 @@
   function placer() {
     var w = innerWidth, h = innerHeight, s = w / 1920, bh = promoOn ? Math.round(160 * s) : 0;
     promo.style.display = promoOn ? 'block' : 'none';
+    var cs = promo.querySelector('.cesoir');
+    if (cs && new Date() > new Date(cs.getAttribute('data-fin'))) cs.parentNode.removeChild(cs);
     promo.style.height = bh + 'px';
     promo.querySelector('.scene').style.transform = 'scale(' + s + ')';
     cadre.style.height = (h - bh) + 'px';
