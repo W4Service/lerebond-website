@@ -1,6 +1,6 @@
 {
-  "rev": 18,
-  "promo": ["evenements", "menu", "menu-diapo", "boissons", "boissons-diapo"],
+  "rev": 19,
+  "promo": ["tournoi", "evenements", "menu", "menu-diapo", "boissons", "boissons-diapo"],
   "ecrans": {
     "salle":      { "nom": "Salle à manger", "contenu": "tournoi" },
     "cuisine":    { "nom": "Mur cuisine",    "contenu": "menu-diapo" },
